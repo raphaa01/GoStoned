@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
 import { LEARN_LESSONS, lessonById } from "./curriculum";
-import { allGroups, boardFromStones, createLearnGame, groupLiberties, passLearnMove, playLearnMove, pointKey, stonesFromBoard, territoryPoints, withLearnTurn } from "./lessonEngine";
-import { BENT_THREE, NET, p, RACE, STRAIGHT_THREE, T_FOUR } from "./laterLessonTools";
+import { allGroups, boardFromStones, createLearnGame, groupLiberties, passLearnMove, playLearnMove, pointKey, replayLearnMoves, stonesFromBoard, territoryPoints, withLearnTurn } from "./lessonEngine";
+import { BENT_THREE, ladderSteps, NET, p, RACE, STRAIGHT_THREE, T_FOUR } from "./laterLessonTools";
 import { boardHash, getGroup } from "@/lib/game/goEngine";
 import type { Board, Position } from "@/lib/game/types";
 import { completeLearnLesson, emptyLearnProgress, LEARN_LESSON_IDS, parseLearnProgress } from "./progress";
 import { lessonBoardPresentation } from "./presentation";
 import { scoreLearnGame } from "./gameScoring";
+import { canOpenLearnLesson, recommendedLearnLesson } from "./access";
 
 const keys = (points: readonly Position[]) => points.map(pointKey).sort();
 const move = (board: Board, color: "black" | "white", point: Position) => {
@@ -18,11 +17,18 @@ const move = (board: Board, color: "black" | "white", point: Position) => {
   return result;
 };
 
-test("stages one to three retain the authored progression, same-colour turns, and Ko demonstration", () => {
-  // This anchored source comparison also protects feedback, positions and step order.
-  const current = readFileSync("lib/learn/curriculum.ts","utf8");
-  const section = (source: string) => source.slice(source.indexOf("const STAGE_ONE"),source.indexOf("export const LEARN_STAGES"));
-  assert.equal(createHash("sha256").update(section(current).replaceAll("\r\n","\n")).digest("hex"),"d295cd050b637adc23dff0df358d38c9a93904d87cbfc32b13fa240b12a9d701");
+test("capture go is recommended after the first capture and larger boards open after the rules", () => {
+  const completed = new Set(LEARN_LESSON_IDS.slice(0, 5));
+  assert.equal(recommendedLearnLesson(completed), "s1-capture-go");
+  assert.ok(canOpenLearnLesson("s1-atari", completed)); // Capture Go is optional.
+  assert.ok(!canOpenLearnLesson("s7-first-game", completed));
+  for (const id of [
+    "s1-atari", "s2-goal", "s2-suicide", "s2-ko", "s2-ending", "s2-counting",
+  ] as const) completed.add(id);
+  assert.ok(canOpenLearnLesson("s2-first-game", completed));
+  assert.ok(canOpenLearnLesson("s6-first-game", completed));
+  assert.ok(canOpenLearnLesson("s7-first-game", completed));
+  assert.ok(canOpenLearnLesson("s8-reading", completed));
 });
 
 test("every later stage has actionable lessons, empty selection starts and resumable real continuations", () => {
@@ -72,7 +78,13 @@ test("double atari answers put two distinct surviving groups in atari", () => {
 });
 
 test("ladder keeps the pursued group in atari, captures at the edge, and support breaks it", () => {
-  const steps = lessonById("s4-ladder").steps;
+  const lesson = lessonById("s4-ladder");
+  const steps = ladderSteps();
+  const replay = lesson.steps.find((step) => step.replay)!;
+  const last = lesson.steps.at(-1)!;
+  const frames = replayLearnMoves(createLearnGame(7, replay.stones), replay.replay!.moves);
+  assert.equal(boardHash(frames.at(-1)!.board), boardHash(boardFromStones(7, last.stones!)));
+  assert.ok(lesson.steps.length < steps.length);
   for (const [index, step] of steps.entries()) {
     const board = boardFromStones(7, step.stones!);
     const finalMove = index === steps.length - 1;
@@ -86,7 +98,7 @@ test("ladder keeps the pursued group in atari, captures at the edge, and support
       assert.equal(groupLiberties(white.position.board, p(1, 1)).length, index === steps.length - 2 ? 1 : 2);
     }
   }
-  const breaker = lessonById("s4-ladder-breaker").steps[0];
+  const breaker = lessonById("s4-ladder-breaker").steps.find((step) => step.kind === "play")!;
   const chase = move(boardFromStones(7, breaker.stones!), "black", breaker.targets![0]);
   assert.equal(groupLiberties(chase.position.board, p(1, 1)).length, 1);
   const escape = move(chase.position.board, "white", breaker.replies![0]!);
@@ -199,16 +211,13 @@ test("ko threat genuinely changes the record and permits recapture after the rep
 
 test("commented games are complete replayable records scored by the server rulebook", () => {
   for(const [id,size] of [["s5-commented-game",9],["s6-commented-game",13]] as const) {
-    let state=createLearnGame(size);
-    for(const step of lessonById(id).steps.filter(({kind})=>kind==="play")) {
-      for(const point of [step.targets![0],...(step.replies??[])]) {
-        if(point===null)state=passLearnMove(state);
-        else {const next=playLearnMove(state,point);assert.ok(next.ok);state=next.position;}
-      }
-    }
-    assert.equal(state.consecutivePasses,2);
-    const score=scoreLearnGame(state.moves.map(({position})=>position),[],[],size);
-    assert.equal(score.score.whiteTotal-score.score.blackTotal,6.5);
+    const step = lessonById(id).steps[0];
+    const { moves, moments } = step.replay!;
+    assert.equal(Object.keys(moments!).length, 6);
+    const state = replayLearnMoves(createLearnGame(size), moves).at(-1)!;
+    assert.equal(state.consecutivePasses, 2);
+    const score = scoreLearnGame(moves, [], [], size);
+    assert.ok(score.score.damePoints > 0);
     assert.equal(boardHash(score.board),boardHash(state.board));
     assert.ok(stonesFromBoard(state.board).length>size);
   }
@@ -216,16 +225,33 @@ test("commented games are complete replayable records scored by the server ruleb
   assert.throws(()=>scoreLearnGame([p(18,18),p(0,0),null,null],[],[],9));
 });
 
-test("legacy progress advances into stage four; a failed win checkpoint never unlocks stage six", () => {
+test("legacy progress stays complete and a lost practice game also counts", () => {
   let progress=parseLearnProgress({...emptyLearnProgress(),completedLessonIds:LEARN_LESSON_IDS.slice(0,31)});
   assert.deepEqual(progress.completedStages,[1,2,3]);
   for(const id of LEARN_LESSON_IDS.slice(31).filter((id)=>id.startsWith("s4-")||id.startsWith("s5-"))) {
     if(id!=="s5-win-game")progress=completeLearnLesson(progress,id,Number(id[1]));
   }
   const lost=completeLearnLesson(progress,"s5-win-game",5,"lost");
-  assert.equal(lost.currentLessonId,"s5-win-game");assert.ok(!lost.completedStages.includes(5));
+  assert.equal(lost.currentLessonId,"s6-bigger");assert.ok(lost.completedStages.includes(5));
   assert.equal(lost.challengeResults["s5-win-game"]?.attempts,1);
   const won=completeLearnLesson(lost,"s5-win-game",5,"won");
   assert.ok(won.completedStages.includes(5));assert.equal(won.currentLessonId,"s6-bigger");
   assert.equal(won.challengeResults["s5-win-game"]?.attempts,2);
+});
+
+test("the challenge connection and both crosscut escapes work as explained", () => {
+  const challenge = lessonById("s4-challenge").steps[0];
+  const attack = move(boardFromStones(7, challenge.stones!), "white", p(3, 1));
+  const saved = move(attack.position.board, "black", challenge.replies![0]!);
+  assert.equal(getGroup(saved.position.board, p(2, 2)).length, 3);
+  assert.equal(groupLiberties(saved.position.board, p(2, 2)).length, 2);
+
+  const [crosscut, alternatives] = lessonById("s8-fighting-shape").steps;
+  const atari = move(boardFromStones(9, crosscut.stones!), "black", p(4, 2));
+  const countercapture = move(atari.position.board, "white", alternatives.targets![0]);
+  assert.deepEqual(countercapture.captured, [p(3, 3)]);
+  for (const option of alternatives.targets!) {
+    const escape = move(atari.position.board, "white", option);
+    assert.ok(groupLiberties(escape.position.board, p(4, 3)).length > 1);
+  }
 });

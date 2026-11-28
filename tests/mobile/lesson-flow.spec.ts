@@ -12,7 +12,10 @@ async function openLesson(page: Page, id: LearnLesson["id"]) {
   await page.route("**/api/learn/progress", async (route) => route.fulfill({ json: { ok: true, progress } }));
   await page.goto("/de/learn");
   await expect(page.locator(".mobile-splash")).toHaveAttribute("aria-hidden", "true");
-  await page.locator(".learn-next-dock__button").click();
+  const lesson = lessonById(id);
+  await page.locator(`#learn-stage-${lesson.stage} .learn-route-node`).filter({
+    has: page.getByText(line(lesson.title, "de"), { exact: true }),
+  }).click();
   return lessonById(id);
 }
 
@@ -27,7 +30,7 @@ for (const id of ["s4-ladder", "s4-net", "s4-snapback", "s2-ko", "s3-challenge"]
       await expect(player).toHaveAttribute("data-step-id", step.id);
       if (step.kind === "info") {
         await expect(player).toHaveAttribute("data-mode", "info");
-        await page.getByRole("button", { name: "Weiter", exact: true }).click();
+        await page.getByRole("button", { name: index === lesson.steps.length - 1 ? "Lektion abschließen" : "Weiter", exact: true }).click();
         continue;
       }
       await expect(player).toHaveAttribute("data-mode", "action");
@@ -57,25 +60,35 @@ for (const id of ["s4-ladder", "s4-net", "s4-snapback", "s2-ko", "s3-challenge"]
   });
 }
 
-test("commented game shows the first opponent reply, then exactly one trainer ply per click", async ({ page }) => {
-  const lesson = await openLesson(page, "s5-commented-game");
-  const decisions = lesson.steps.filter((step) => step.kind === "play");
-  for (const [index, step] of decisions.entries()) {
-    await expect(page.locator(".learn-player")).toHaveAttribute("data-step-id", step.id);
-    const point = step.targets![0];
-    await page.getByRole("gridcell").nth(point.y * 9 + point.x).click();
-    const remaining = step.replies!.length - 1;
-    if (!remaining) continue; // next own decision is already interactive
-    const reveal = page.getByRole("button", { name: /^Nächsten Zug zeigen/ });
-    await expect(page.locator(".interactive-learn-board__point.has-stone")).toHaveCount((index + 1) * 2);
-    for (let reply = 1; reply < step.replies!.length; reply++) {
-      await expect(reveal).toHaveText(new RegExp(`${reply + 1}/${step.replies!.length}`));
-      await expect(page.locator(".learn-player")).toHaveAttribute("data-mode", "info");
-      const stones = await page.locator(".interactive-learn-board__point.has-stone").count();
-      await reveal.click();
-      await expect(page.locator(".interactive-learn-board__point.has-stone")).toHaveCount(stones + Number(step.replies![reply] !== null));
-    }
-    await expect(reveal).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Weiter", exact: true })).toBeEnabled();
-  }
+test("commented game can jump, play and pause without stepping through every move", async ({ page }) => {
+  await openLesson(page, "s5-commented-game");
+  const player = page.locator(".learn-player");
+  await expect(player).toHaveAttribute("data-step-id", "replay");
+  const stones = page.locator(".interactive-learn-board__point.has-stone");
+  await expect(stones).toHaveCount(0);
+  await page.getByRole("button", { name: "Nächster Lernmoment", exact: true }).click();
+  await expect(stones).toHaveCount(3);
+  await page.getByRole("button", { name: "Vorheriger Zug", exact: true }).click();
+  await expect(stones).toHaveCount(2);
+  await page.getByRole("button", { name: "Abspielen", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await expect(stones).toHaveCount(3);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await expect(player).toHaveAttribute("data-step-id", "position-check");
+  await assertNoOverflow(page);
+});
+
+test("the capture game resumes after leaving the lesson and reloading", async ({ page }) => {
+  await openLesson(page, "s1-capture-go");
+  const stones = page.locator(".interactive-learn-board__point.has-stone");
+  await expect(stones).toHaveCount(2);
+  await page.getByRole("gridcell").nth(12).click();
+  await expect(stones).toHaveCount(4);
+  await page.getByRole("button", { name: "Lernpfad", exact: true }).click();
+  await page.reload();
+  await page.locator("#learn-stage-1 .learn-route-node").filter({
+    has: page.getByText("Capture Challenge", { exact: true }),
+  }).click();
+  await expect(stones).toHaveCount(4);
 });

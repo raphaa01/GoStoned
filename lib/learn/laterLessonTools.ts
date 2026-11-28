@@ -21,6 +21,17 @@ export function info(id: string, size: number, stones: readonly LearnStone[], bo
   return { id, kind: "info", size, stones, body };
 }
 
+export function choose(
+  id: string,
+  body: LocalizedLine,
+  options: readonly LocalizedLine[],
+  answer: number,
+  success: LocalizedLine,
+  wrong: LocalizedLine,
+): LessonStep {
+  return { id, kind: "choice", body, choice: { options, answer }, success, wrong };
+}
+
 /** Author a real line. Each decision has a restartable snapshot; continuation retains ko/history. */
 export function sequence(id: string, size: number, stones: readonly LearnStone[], color: Stone, turns: readonly Readonly<{
   move: Position; replies?: readonly (Position | null)[]; body: LocalizedLine; success: LocalizedLine; wrong?: LocalizedLine;

@@ -4,10 +4,10 @@ export const LEARN_LESSON_IDS = [
   "s1-liberties",
   "s1-groups",
   "s1-capture",
+  "s1-capture-go",
   "s1-atari",
   "s1-escape",
   "s1-review",
-  "s1-capture-go",
   "s2-goal",
   "s2-territory",
   "s2-suicide",
@@ -54,6 +54,8 @@ export type LearnStepBookmark = number | string;
 // These lessons changed step order or exercise content. Old numeric bookmarks
 // start them at the beginning; new bookmarks identify the authored step.
 const REVISED_LESSONS = new Set<LearnLessonId>([
+  "s1-board", "s1-liberties", "s2-pass", "s2-dead", "s2-ending", "s2-counting", "s3-seki",
+  "s4-ladder", "s5-commented-game", "s6-commented-game",
   "s4-double-atari", "s4-ladder-breaker", "s4-net", "s4-snapback", "s4-throw-in",
   "s4-shortage", "s4-semeai", "s4-sacrifice", "s4-tesuji", "s4-mix", "s4-challenge",
   "s5-territory-influence", "s5-attack", "s5-defend", "s5-urgent", "s5-tenuki", "s5-shape", "s5-endgame",
@@ -185,7 +187,7 @@ export function completeLearnLesson(
   challengeOutcome?: LearnChallengeResult["outcome"],
 ): LearnProgress {
   const completedLessonIds = LEARN_LESSON_IDS.filter((id) => (
-    progress.completedLessonIds.includes(id) || (id === lessonId && (lessonId !== "s5-win-game" || challengeOutcome === "won"))
+    progress.completedLessonIds.includes(id) || id === lessonId
   ));
   const stageIds = LEARN_LESSON_IDS.filter((id) => id.startsWith(`s${stage}-`));
   const completedStages = stageIds.every((id) => completedLessonIds.includes(id))

@@ -14,13 +14,13 @@ test("learning progress rejects unknown lessons and invalid challenge data", () 
     completedLessonIds: ["s1-board", "made-up", 12],
     currentLessonId: "made-up",
     completedStages: [1, 9],
-    lastStepByLesson: { "s1-board": 2, "made-up": 3, "s1-turns": -1 },
+    lastStepByLesson: { "s1-board": "stones-stay", "made-up": 3, "s1-turns": -1 },
     challengeResults: { "s1-capture-go": { attempts: 0, completedAt: "no", outcome: "won" } },
   });
   assert.deepEqual(parsed.completedLessonIds, ["s1-board"]);
   assert.equal(parsed.currentLessonId, "s1-turns");
   assert.deepEqual(parsed.completedStages, []);
-  assert.deepEqual(parsed.lastStepByLesson, { "s1-board": 2 });
+  assert.deepEqual(parsed.lastStepByLesson, { "s1-board": "stones-stay" });
   assert.deepEqual(parsed.challengeResults, {});
 });
 
@@ -46,13 +46,13 @@ test("local and account progress merge without losing completed lessons", () => 
 });
 
 test("synchronization does not invent timestamps that overwrite a newer learning step", () => {
-  const before = parseLearnProgress({...emptyLearnProgress(), updatedAt: "2026-01-01T00:00:00.000Z", lastStepByLesson: {"s1-liberties": 1}});
-  const after = parseLearnProgress({...before, updatedAt: "2026-01-01T00:00:01.000Z", lastStepByLesson: {"s1-liberties": 2}});
+  const before = parseLearnProgress({...emptyLearnProgress(), updatedAt: "2026-01-01T00:00:00.000Z", lastStepByLesson: {"s1-liberties": "center"}});
+  const after = parseLearnProgress({...before, updatedAt: "2026-01-01T00:00:01.000Z", lastStepByLesson: {"s1-liberties": "edge"}});
   const saved = mergeLearnProgress(before, before);
   assert.equal(saved.updatedAt, before.updatedAt);
-  assert.equal(mergeLearnProgress(after, saved).lastStepByLesson["s1-liberties"], 2);
+  assert.equal(mergeLearnProgress(after, saved).lastStepByLesson["s1-liberties"], "edge");
   assert.equal(mergeLearnProgress(saved, after).updatedAt, after.updatedAt);
-  assert.equal(mergeLearnProgress(emptyLearnProgress(), after).lastStepByLesson["s1-liberties"], 2);
+  assert.equal(mergeLearnProgress(emptyLearnProgress(), after).lastStepByLesson["s1-liberties"], "edge");
   assert.equal(mergeLearnProgress(emptyLearnProgress(), after).updatedAt, after.updatedAt);
 });
 
@@ -63,7 +63,7 @@ test("rewritten lessons restart legacy bookmarks and preserve completions", () =
     lastStepByLesson: { "s4-throw-in": 8, "s5-commented-game": 2 },
   });
   assert.deepEqual(original.completedLessonIds, ["s4-snapback"]);
-  assert.deepEqual(original.lastStepByLesson, { "s5-commented-game": 2 });
+  assert.deepEqual(original.lastStepByLesson, {});
 
   const bookmark = learnStepBookmark("s4-throw-in", 2, "throw-in-1");
   const active = parseLearnProgress({ ...original, lastStepByLesson: { "s4-throw-in": bookmark } });

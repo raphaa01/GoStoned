@@ -29,6 +29,10 @@ function fillsOwnEye(position: GoStoneBotPosition, x: number, y: number): boolea
   return hostileCorners <= (diagonals.length === 4 ? 1 : 0);
 }
 
+export function minimumBotPassPlacements(size: number): number {
+  return Math.ceil(size * size * 0.4);
+}
+
 /** Pass decisions use the model policy and ownership directly. */
 export function shouldBrowserBotPass(
   position: GoStoneBotPosition,
@@ -38,7 +42,7 @@ export function shouldBrowserBotPass(
 ): boolean {
   const area = position.boardSize ** 2;
   // Count placements, not passes, so repeatedly passing cannot unlock the endgame.
-  if (position.moves.filter((move) => !move.isPass).length < Math.ceil(area * 0.4)) return false;
+  if (position.moves.filter((move) => !move.isPass).length < minimumBotPassPlacements(position.boardSize)) return false;
   const offset = (GOSTONE_BOT_MODEL.maximumBoardSize - position.boardSize) / 2;
   let unsettledEmptyPoints = 0;
   let occupiedPoints = 0;

@@ -121,6 +121,25 @@ export function passLearnMove(position: LearnGamePosition): LearnGamePosition {
   };
 }
 
+export function replayLearnMoves(
+  initial: LearnGamePosition,
+  moves: readonly (Position | null)[],
+): LearnGamePosition[] {
+  const frames = [initial];
+  let position = initial;
+  for (const move of moves) {
+    if (move === null) {
+      position = passLearnMove(position);
+    } else {
+      const next = playLearnMove(position, move);
+      if (!next.ok) throw new Error(`Invalid learning replay move ${frames.length}: ${next.error}`);
+      position = next.position;
+    }
+    frames.push(position);
+  }
+  return frames;
+}
+
 export function groupLiberties(board: Board, start: Position): Position[] {
   const keys = new Map<string, Position>();
   for (const stone of getGroup(board, start)) {
@@ -198,6 +217,7 @@ export function storedLearnMoves(position: LearnGamePosition) {
 
 export type LearnReviewMoment = {
   kind: "reviewAtari" | "reviewConnection" | "reviewCapture";
+  moveNumber: number;
   board: Board;
   group: Position[];
   emphasis: Position[];
@@ -215,7 +235,7 @@ export function learnReviewMoments(position: LearnGamePosition): LearnReviewMome
     if (move.captured.length && !kinds.has(move.color === "white" ? "reviewAtari" : "reviewCapture")) {
       const kind = move.color === "white" ? "reviewAtari" : "reviewCapture";
       const group = getGroup(before, move.captured[0]);
-      moments.push({ kind, board: before, group, emphasis: groupLiberties(before, group[0]), lastMove: previousPoint, coordinate: "", count: group.length });
+      moments.push({ kind, moveNumber: index, board: before, group, emphasis: groupLiberties(before, group[0]), lastMove: previousPoint, coordinate: "", count: group.length });
       kinds.add(kind);
     }
     if (move.color === "black" && move.position && !kinds.has("reviewConnection")) {
@@ -241,7 +261,7 @@ export function learnReviewMoments(position: LearnGamePosition): LearnReviewMome
         if (unique.size < 2 || ![...unique.values()].some((g) => groupLiberties(before, g[0]).length <= 2)) continue;
         const connection = playLearnMove(precedingPosition,point);
         if (!connection.ok || groupLiberties(connection.position.board,point).length < 2) continue;
-        moments.push({ kind: "reviewConnection", board: before, group: [...unique.values()].flat(), emphasis: [point], lastMove: previousPoint, coordinate: `${"ABCDEFGHJKLMNOPQRST"[point.x]}${before.length - point.y}`, count: unique.size });
+        moments.push({ kind: "reviewConnection", moveNumber: index, board: before, group: [...unique.values()].flat(), emphasis: [point], lastMove: previousPoint, coordinate: `${"ABCDEFGHJKLMNOPQRST"[point.x]}${before.length - point.y}`, count: unique.size });
         kinds.add("reviewConnection");
         break;
       }

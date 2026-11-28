@@ -4,6 +4,8 @@ import { NextRequest } from "next/server";
 import type { Pool } from "pg";
 import { GET, PUT } from "@/app/api/learn/progress/route";
 import { POST } from "@/app/api/learn/game/score/route";
+import { lessonById } from "./curriculum";
+import { minimumBotPassPlacements } from "@/lib/bot/browserMovePolicy";
 import { emptyLearnProgress } from "./progress";
 
 const userId = "00000000-0000-4000-8000-000000000001";
@@ -58,20 +60,34 @@ test("account progress uses the authenticated owner and merges completed lessons
 }));
 
 test("learning settlement replays legal moves and refuses invented results", async () => withSession(async () => {
-  const body = {moves:[{x:1,y:0},{x:0,y:0},{x:0,y:1},{x:8,y:8},null,null],deadStones:[],neutralRegionSeeds:[],agreed:true};
+  const moves = lessonById("s6-commented-game").steps[0].replay!.moves;
+  const body = {boardSize:13,moves,deadStones:[],neutralRegionSeeds:[],agreed:true};
   const response = await POST(request("/api/learn/game/score","POST",body,true));
   assert.equal(response.status,200);
   const result = (await response.json()).result;
-  assert.equal(result.score.capturedWhiteByBlack,1);
+  assert.equal(result.score.capturedBlackByWhite,9);
   assert.equal(result.score.komi,6.5);
-  for (const invalid of [{...body,agreed:false},{...body,winner:"black"},{...body,moves:[null]},{...body,moves:[{x:9,y:0},null,null]}]) {
+  const dame = result.dame[0];
+  const neutral = await POST(request("/api/learn/game/score","POST",{...body,neutralRegionSeeds:[dame]},true));
+  assert.equal(neutral.status,200);
+  assert.deepEqual((await neutral.json()).result.score, result.score);
+  const early = await POST(request("/api/learn/game/score","POST",{...body,moves:[{x:2,y:2},null,null]},true));
+  assert.equal(early.status,400);
+  assert.equal((await early.json()).code,"learn_game_too_early");
+  for (const invalid of [{...body,agreed:false},{...body,winner:"black"},{...body,moves:[null]},{...body,moves:[{x:13,y:0},...moves.slice(1)]}]) {
     assert.equal((await POST(request("/api/learn/game/score","POST",invalid,true))).status,400);
   }
 }));
 
 test("larger learning games score real 13×13 and 19×19 records with bounded coordinates", async () => withSession(async () => {
   for (const boardSize of [13,19]) {
-    const body={boardSize,moves:[{x:boardSize-1,y:boardSize-1},{x:0,y:0},null,null],deadStones:[],neutralRegionSeeds:[],agreed:true};
+    const width = Math.floor(boardSize / 2) - 1;
+    const moves = Array.from({ length: minimumBotPassPlacements(boardSize) }, (_, index) => {
+      const point = Math.floor(index / 2);
+      const x = point % width;
+      return { x: index % 2 === 0 ? x : boardSize - 1 - x, y: Math.floor(point / width) };
+    });
+    const body = {boardSize,moves:[...moves,null,null],deadStones:[],neutralRegionSeeds:[],agreed:true};
     const response=await POST(request("/api/learn/game/score","POST",body,true));
     assert.equal(response.status,200);assert.equal((await response.json()).result.board.length,boardSize);
     for(const invalid of [{...body,boardSize:10},{...body,moves:[{x:boardSize,y:0},null,null]},{...body,boardSize:9},{...body,deadStones:Array(362).fill({x:0,y:0})},{...body,admin:true}])assert.equal((await POST(request("/api/learn/game/score","POST",invalid,true))).status,400);
