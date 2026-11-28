@@ -94,30 +94,31 @@ Diese Vorschau setzt weder das Endergebnis noch die Bestätigungen der Spieler.
 
 ## Training und Rating
 
-Die Zugauswahl in `lib/bot/browserMovePolicy.ts` wird vom gemeinsamen Worker
-für Website, Android und iOS verwendet. Sie prüft Legalität, Wiederholung und
-vom Server ausgeschlossene Züge vor jeder Auswahl. Das Matchmaking erhält
-Ratings ab 500 statt sie auf 600 anzuheben: 30 Kyu = 500, 25 Kyu = 750,
-20 Kyu = 1000. Der trainierte Strength-Kanal bleibt unter 600 bei 0; die
-feinere Abstufung entsteht durch die Zugauswahl, nicht durch untrainierte Eingaben.
+Der gemeinsame Worker für Website, Android und iOS prüft Legalität,
+Wiederholung und ausgeschlossene Züge vor jeder Auswahl. Das KI-Training
+startet auf 9×9 mit 30 Kyu und verwendet von 30 bis 18 Kyu dieselbe
+Umrechnung wie das Matchmaking. 30 Kyu entsprechen Rating 500, 25 Kyu
+Rating 750 und 20 Kyu Rating 1000. Auch der Online-Bot für Gäste ohne
+Rating startet bei 500. Für den Modellinput bleibt die trainierte
+Untergrenze 600 maßgeblich.
 
-`lib/bot/browserMoveSelection.ts` blendet das Anfängerprofil kontinuierlich
-zwischen Rating 500 und 1100 (18 Kyu) aus. Bei 30 Kyu kommen höchstens die
-24 besten Modellkandidaten mit weniger als Faktor 64 Policy-Abstand infrage;
-die Temperatur beträgt etwa 2,87. Bei 25 Kyu sind es 16 Kandidaten, Faktor
-26,91 und Temperatur 2,17; bei 20 Kyu 8 Kandidaten, Faktor 11,31 und
-Temperatur 1,46. Die Wahrscheinlichkeit, den besten Zug zu übersehen und aus
-den verbleibenden Kandidaten zu wählen, sinkt von 70 % über 40,83 % auf
-11,67 %. Ohne passende Alternative wird weiterhin der beste Zug gespielt.
-Anfänger-Alternativen, die ein eigenes echtes Auge füllen oder ohne Schlag
-eine Gruppe in Selbst-Atari bringen, werden ausgeschlossen. Der beste Modellzug
-bleibt für notwendige taktische Ausnahmen verfügbar. Es werden niemals beliebige
-Brettkoordinaten als absichtliche Fehler hinzugefügt. Ab Rating 1100 gelten
-wieder die bisherigen stärkeren Profile und der strikte Abstand kleiner `ln(8)`.
+Für die Anfängerprofile bewertet der Worker plausible Modellkandidaten
+auch anhand direkter Schläge, Rettungen, Verbindungen und Atari-Drohungen.
+Bei 30 Kyu zählen Gelegenheiten nahe den letzten Zügen am stärksten. Eine
+nahe Verbindung oder weitere Sicherung der zuletzt gespielten eigenen
+Gruppe kann dadurch einen größeren Zug anderswo verdrängen.
+Mit steigender Spielstärke zählen Gelegenheiten auf dem ganzen Brett
+stärker. Die Wertung einer Atari-Drohung berücksichtigt zunehmend, ob
+sich die angegriffene Gruppe durch eine unmittelbare Antwort befreien kann.
+Die Modellpräferenz übernimmt ab Rating 1100 (18 Kyu) wieder vollständig
+die Rangfolge. Die gewichtete Auswahl variiert zwischen ähnlich bewerteten
+Zügen. Eigene Augen und nicht schlagendes Selbst-Atari bleiben für
+Anfänger-Alternativen gesperrt. Der beste Modellzug bleibt für taktische
+Ausnahmen verfügbar.
 
-Policy-Abstände beschreiben Modellpräferenzen, keine Go-Punktverluste.
-Diese Parameter geben abgestufte Schwierigkeiten vor; tatsächliche menschliche
-Gewinnquoten müssen weiterhin mit Partien kalibriert werden.
+Die Zugprioritäten sind auf Anfängerpartien zugeschnitten. Für die
+Kalibrierung der tatsächlichen Stärke zählen Partien gegen Menschen auf
+der jeweiligen Brettgröße.
 
 ## Passen
 

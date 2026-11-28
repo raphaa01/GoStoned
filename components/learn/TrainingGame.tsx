@@ -101,7 +101,7 @@ export function TrainingGame() {
   const { playerKey } = usePlayerIdentity();
   const [boardSize, setBoardSize] = useState<BoardSize>(9);
   const [timeControl, setTimeControl] = useState<TrainingTimeControl>("unlimited");
-  const [kyu, setKyu] = useState(15);
+  const [kyu, setKyu] = useState<number>(TRAINING_KYU_MAX);
   const [phase, setPhase] = useState<Phase>("setup");
   const [gameId, setGameId] = useState("");
   const [position, setPosition] = useState(() => createTrainingPosition(9));

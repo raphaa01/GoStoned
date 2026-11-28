@@ -54,7 +54,7 @@ test("equal policy evaluations retain Elo-dependent candidate limits", () => {
 
 test("Elo temperature still makes close alternatives less likely at higher ratings", () => {
   const candidates = [{ move: best, logit: 0 }, { move: second, logit: -0.5 }];
-  assert.deepEqual(selectBrowserBotMove(candidates, 600, 0.5), second);
+  assert.deepEqual(selectBrowserBotMove(candidates, 1200, 0.7), second);
   assert.deepEqual(selectBrowserBotMove(candidates, 1800, 0.7), best);
 });
 
@@ -80,44 +80,37 @@ test("passing remains supported for an empty pool or a strong legal pass candida
   ], 1200, 0.999999999), pass);
 });
 
-test("every rank from 30 through 20 kyu has a progressively stronger selection profile", () => {
+test("model priority gradually replaces the beginner priorities through 18 kyu", () => {
   for (let rating = 500; rating < 1100; rating += 50) {
     const weaker = browserBotSelectionProfile(rating);
     const stronger = browserBotSelectionProfile(rating + 50);
-    assert.ok(weaker.temperature > stronger.temperature);
+    assert.ok(weaker.temperature < stronger.temperature);
     assert.ok(weaker.maximumLogitGap > stronger.maximumLogitGap);
-    assert.ok(weaker.oversightProbability > stronger.oversightProbability);
+    assert.ok(weaker.beginnerWeight > stronger.beginnerWeight);
+    assert.ok(weaker.maximumPriorityGap < stronger.maximumPriorityGap);
     assert.ok(weaker.candidateLimit >= stronger.candidateLimit);
   }
   for (const boundary of [1000, 1050, 1100]) {
     const before = browserBotSelectionProfile(boundary - 0.001);
     const after = browserBotSelectionProfile(boundary + 0.001);
     assert.ok(Math.abs(before.temperature - after.temperature) < 0.00001);
-    assert.ok(Math.abs(before.maximumLogitGap - after.maximumLogitGap) < 0.00001);
-    assert.ok(Math.abs(before.oversightProbability - after.oversightProbability) < 0.00001);
+    assert.ok(Math.abs(before.maximumLogitGap - after.maximumLogitGap) < 0.00003);
+    assert.ok(Math.abs(before.beginnerWeight - after.beginnerWeight) < 0.00001);
+    assert.ok(Math.abs(before.maximumPriorityGap - after.maximumPriorityGap) < 0.00002);
   }
 });
 
-test("beginner oversights stay model-guided and occur more often toward 30 kyu", () => {
+test("only meaningful beginner priorities can displace a decisive model move", () => {
   const candidates = [
     { move: best, logit: 0 },
-    { move: second, logit: -2.2 },
-    { move: third, logit: -2.5 },
-    { move: { kind: "play" as const, x: 3, y: 0 }, logit: -10 },
+    { move: second, logit: -2.2, beginnerPriority: () => 1.8 },
+    { move: third, logit: -10, beginnerPriority: () => 2.5 },
   ];
-  const bestCounts = [500, 750, 1000, 1100].map((rating) => {
-    let count = 0;
-    for (let sample = 0; sample < 1000; sample += 1) {
-      const move = selectBrowserBotMove(candidates, rating, (sample + 0.5) / 1000);
-      assert.ok(move === best || move === second || move === third);
-      if (move === best) count += 1;
-    }
-    return count;
-  });
-  assert.ok(bestCounts[0] < 250, `30 kyu still chooses the top move too often: ${bestCounts}`);
-  assert.ok(bestCounts[0] < bestCounts[1] && bestCounts[1] < bestCounts[2]);
-  assert.ok(bestCounts[2] < bestCounts[3]);
-  assert.equal(bestCounts[3], 1000);
+  for (const unit of [0, 0.5, 0.999999999]) {
+    assert.equal(selectBrowserBotMove(candidates, 500, unit), second);
+    assert.equal(selectBrowserBotMove(candidates, 1100, unit), best);
+    assert.equal(selectBrowserBotMove([candidates[0], { move: second, logit: -2.2 }], 500, unit), best);
+  }
 });
 
 test("unsafe beginner alternatives are skipped without suppressing the best tactical move", () => {

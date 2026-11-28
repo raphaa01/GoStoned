@@ -4,6 +4,7 @@ export type BrowserBotCandidate = Readonly<{
   move: GoStoneBotMove;
   logit: number;
   safeAlternative?: boolean;
+  beginnerPriority?: () => number;
 }>;
 
 // Policy odds, not territory points: exp(bestLogit - candidateLogit).
@@ -12,18 +13,20 @@ const maximumLogitGap = Math.log(BROWSER_BOT_MAXIMUM_POLICY_ODDS);
 
 export function browserBotSelectionProfile(targetRating: number) {
   const rating = Math.max(500, Math.min(2_100, Number.isFinite(targetRating) ? targetRating : 1_200));
-  // 30 kyu = 500, 25 kyu = 750, 20 kyu = 1000. Fade out by 18 kyu,
-  // so crossing 20 kyu never abruptly restores the old playing strength.
+  // 30 kyu = 500, 25 kyu = 750, 20 kyu = 1000. Fade out by 18 kyu.
   const beginner = Math.max(0, Math.min(1, (1_100 - rating) / 600));
+  const beginnerWeight = beginner * (2 - beginner);
   const candidateLimit = rating >= 2_000 ? 1 : rating >= 1_700 ? 2
     : rating >= 1_400 ? 3 : rating >= 1_100 ? 5 : Math.round(5 + 19 * beginner);
-  const temperature = rating >= 2_000 ? 0.08 : rating >= 1_100
-    ? Math.max(0.2, 1.65 - (rating - 600) / 1_050) : 1.65 - 500 / 1_050 + 1.7 * beginner;
+  const temperature = rating >= 2_000 ? 0.08
+    : Math.max(0.2, 1.65 - (Math.max(rating, 1_100) - 600) / 1_050) * (1 - 0.7 * beginnerWeight);
   return {
+    beginner,
+    beginnerWeight,
     candidateLimit,
     temperature,
-    maximumLogitGap: maximumLogitGap + Math.log(8) * beginner,
-    oversightProbability: 0.7 * beginner,
+    maximumLogitGap: maximumLogitGap + Math.log(32) * beginnerWeight,
+    maximumPriorityGap: maximumLogitGap * (1 - beginnerWeight) + 0.25 * beginnerWeight,
   };
 }
 
@@ -36,21 +39,23 @@ export function selectBrowserBotMove(
   const ordered = [...candidates].sort((left, right) => right.logit - left.logit);
   const profile = browserBotSelectionProfile(targetRating);
   const maximum = ordered[0].logit;
-  let pool = ordered.filter(({ logit, safeAlternative }, index) => index === 0
-    || (safeAlternative !== false && maximum - logit < profile.maximumLogitGap))
-    .slice(0, profile.candidateLimit);
+  // First bound the model candidates, then rank by what the beginner can see.
+  const ranked = ordered
+    .filter(({ logit, safeAlternative }, index) => index === 0
+      || (safeAlternative !== false && maximum - logit < profile.maximumLogitGap))
+    .map(({ move, logit, beginnerPriority }) => ({
+      move,
+      priority: (logit - maximum) * (1 - 0.75 * profile.beginnerWeight)
+        + (profile.beginnerWeight > 0 ? profile.beginnerWeight * (beginnerPriority?.() ?? 0) : 0),
+    }))
+    .sort((left, right) => right.priority - left.priority);
+  const bestPriority = ranked[0].priority;
+  const pool = ranked.slice(0, profile.candidateLimit)
+    .filter(({ priority }) => bestPriority - priority < profile.maximumPriorityGap);
   if (pool.length === 1) return pool[0].move;
 
-  let unit = Math.max(0, Math.min(0.999999999, randomUnit));
-  // Occasional missed priorities, increasingly common toward 30 kyu. Alternatives
-  // still come from the model's bounded policy pool, never arbitrary board points.
-  if (unit < profile.oversightProbability) {
-    pool = pool.slice(1);
-    unit /= profile.oversightProbability;
-  } else {
-    unit = (unit - profile.oversightProbability) / (1 - profile.oversightProbability);
-  }
-  const weights = pool.map(({ logit }) => Math.exp((logit - maximum) / profile.temperature));
+  const unit = Math.max(0, Math.min(0.999999999, randomUnit));
+  const weights = pool.map(({ priority }) => Math.exp((priority - bestPriority) / profile.temperature));
   const total = weights.reduce((sum, weight) => sum + weight, 0);
   let cursor = unit * total;
   for (let index = 0; index < pool.length; index += 1) {

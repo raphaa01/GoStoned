@@ -4,7 +4,8 @@ import {
   type GoStoneBotMove,
   type GoStoneBotPosition,
 } from "./modelV1";
-import { selectBrowserBotMove, type BrowserBotCandidate } from "./browserMoveSelection";
+import { browserBotSelectionProfile, selectBrowserBotMove, type BrowserBotCandidate } from "./browserMoveSelection";
+import { createBeginnerMovePriority } from "./beginnerMovePriority";
 
 function positionKey({ x, y }: { x: number; y: number }): string {
   return `${x}:${y}`;
@@ -32,7 +33,7 @@ export function minimumBotPassPlacements(size: number): number {
   return Math.ceil(size * size * 0.4);
 }
 
-/** Pass decisions bypass difficulty sampling: lower strength must not mean random passes. */
+/** Pass decisions use the model policy and ownership directly. */
 export function shouldBrowserBotPass(
   position: GoStoneBotPosition,
   passLogit: number,
@@ -75,7 +76,8 @@ export function chooseBrowserBotMove(
   const excluded = new Set((position.excludedMoves ?? []).map(positionKey));
   const candidates: BrowserBotCandidate[] = [];
   const offset = (GOSTONE_BOT_MODEL.maximumBoardSize - position.boardSize) / 2;
-  const beginner = position.targetRating < 1_100;
+  const { beginner } = browserBotSelectionProfile(position.targetRating);
+  const movePriority = beginner > 0 ? createBeginnerMovePriority(position, beginner, priorHashes) : null;
 
   for (let y = 0; y < position.boardSize; y += 1) {
     for (let x = 0; x < position.boardSize; x += 1) {
@@ -84,9 +86,20 @@ export function chooseBrowserBotMove(
       if (!Number.isFinite(logit)) continue;
       const applied = applyMove(position.board, position.toMove, x, y);
       if (!applied.ok || priorHashes.has(boardHash(applied.board))) continue;
-      const safeAlternative = !beginner || (!fillsOwnEye(position, x, y)
-        && (applied.captured.length > 0 || countLiberties(applied.board, getGroup(applied.board, { x, y })) > 1));
-      candidates.push({ move: { kind: "play", x, y }, logit, safeAlternative });
+      const point = { x, y };
+      const move = { kind: "play", ...point } as const;
+      if (!movePriority) {
+        candidates.push({ move, logit });
+        continue;
+      }
+      const ownLiberties = countLiberties(applied.board, getGroup(applied.board, point));
+      const safeAlternative = !fillsOwnEye(position, x, y) && (applied.captured.length > 0 || ownLiberties > 1);
+      candidates.push({
+        move,
+        logit,
+        safeAlternative,
+        beginnerPriority: safeAlternative ? () => movePriority(point, applied, ownLiberties) : undefined,
+      });
     }
   }
   // If there is no legal play, passing is the only move, irrespective of phase.

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { applyMove, boardHash, createEmptyBoard, replayMovesWithPrisoners } from "@/lib/game/goEngine";
+import { applyMove, boardHash, countLiberties, createEmptyBoard, getGroup, replayMovesWithPrisoners } from "@/lib/game/goEngine";
 import type { BoardSize, Position, StoredMove } from "@/lib/game/types";
+import { createBeginnerMovePriority } from "./beginnerMovePriority";
 import { chooseBrowserBotMove, shouldBrowserBotPass } from "./browserMovePolicy";
 import { GOSTONE_BOT_MODEL, type GoStoneBotPosition } from "./modelV1";
 
@@ -29,6 +30,19 @@ const settledOwnership = new Float32Array(361).fill(0.9);
 function policyWithPass(passLogit: number) {
   const policy = new Float32Array(362).fill(0);
   policy[GOSTONE_BOT_MODEL.passIndex] = passLogit;
+  return policy;
+}
+
+function tacticalPosition(stones: ReadonlyArray<readonly [number, number, "black" | "white"]>) {
+  const moves: StoredMove[] = stones.map(([x, y, color], index) =>
+    ({ x, y, color, moveNumber: index + 1, isPass: false, createdAt: "" }));
+  const { board } = replayMovesWithPrisoners(9, moves);
+  return { ...fixture(9, 0, false), board, moves };
+}
+
+function tacticalPolicy(candidates: ReadonlyArray<readonly [number, number, number]>) {
+  const policy = new Float32Array(362).fill(-100);
+  for (const [x, y, logit] of candidates) policy[(y + 5) * 19 + x + 5] = logit;
   return policy;
 }
 
@@ -97,6 +111,62 @@ test("selected beginner moves remain legal, avoid repetition and honor server ex
       excludedMoves.push({ x: move.x, y: move.y });
     }
   }
+});
+
+test("30 kyu can connect nearby stones and overlook the same capture it sees locally", () => {
+  const stones = [[2, 2, "black"], [4, 2, "black"], [7, 8, "black"]] as const;
+  const localFight = tacticalPosition([...stones, [8, 8, "white"], [3, 3, "white"]]);
+  const localCapture = tacticalPosition([...stones, [3, 3, "white"], [8, 8, "white"]]);
+  const policy = tacticalPolicy([[8, 7, 0], [3, 2, -1.5]]);
+  const connect = { kind: "play", x: 3, y: 2 };
+  const capture = { kind: "play", x: 8, y: 7 };
+
+  let capturesAt20 = 0;
+  for (let index = 0; index < 100; index += 1) {
+    const gameId = `tactical-position-${index}`;
+    assert.deepEqual(chooseBrowserBotMove({ ...localFight, gameId }, policy, settledOwnership, "v8"), connect);
+    assert.deepEqual(chooseBrowserBotMove({ ...localCapture, gameId }, policy, settledOwnership, "v8"), capture);
+    const stronger = chooseBrowserBotMove({ ...localFight, gameId, targetRating: 1000 }, policy, settledOwnership, "v8");
+    if (stronger.kind === "play" && stronger.x === capture.x && stronger.y === capture.y) capturesAt20 += 1;
+  }
+  assert.ok(capturesAt20 > 65, `20 kyu saw only ${capturesAt20} captures`);
+});
+
+test("30 kyu can overinvest in its own safe group instead of switching areas", () => {
+  const position = tacticalPosition([[2, 2, "black"], [7, 7, "white"]]);
+  const policy = tacticalPolicy([[7, 6, 0], [3, 2, -3]]);
+  for (const gameId of ["first", "second", "third"]) {
+    assert.deepEqual(chooseBrowserBotMove({ ...position, gameId }, policy, settledOwnership, "v8"),
+      { kind: "play", x: 3, y: 2 });
+    assert.deepEqual(chooseBrowserBotMove({ ...position, gameId, targetRating: 1100 }, policy, settledOwnership, "v8"),
+      { kind: "play", x: 7, y: 6 });
+  }
+});
+
+test("stronger beginners distinguish a forcing atari from one with an easy escape", () => {
+  const position = tacticalPosition([
+    [1, 2, "black"], [2, 1, "black"], [2, 2, "white"],
+    [8, 0, "black"], [6, 1, "black"], [8, 1, "black"], [7, 0, "white"], [8, 8, "black"],
+  ]);
+  const moves = [...position.moves, {
+    color: "white" as const, x: null, y: null, isPass: true, moveNumber: position.moves.length + 1, createdAt: "",
+  }];
+  const priorHashes = new Set(replayMovesWithPrisoners(9, moves).positionHistory);
+  const points = [{ x: 3, y: 2 }, { x: 6, y: 0 }];
+
+  function priorities(beginner: number) {
+    const rateMove = createBeginnerMovePriority({ ...position, moves }, beginner, priorHashes);
+    return points.map((point) => {
+      const applied = applyMove(position.board, position.toMove, point.x, point.y);
+      assert.ok(applied.ok);
+      return rateMove(point, applied, countLiberties(applied.board, getGroup(applied.board, point)));
+    });
+  }
+
+  const [easyAt30, forcingAt30] = priorities(1);
+  const [easyAt20, forcingAt20] = priorities(1 / 6);
+  assert.equal(easyAt30, forcingAt30);
+  assert.ok(forcingAt20 > easyAt20);
 });
 
 test("beginner variation does not fill a true eye or put a noncapturing group into self-atari", () => {
