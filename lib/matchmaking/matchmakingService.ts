@@ -24,7 +24,7 @@ import {
   type MatchPool,
 } from "./adaptiveMatchPolicy";
 import type { BotMatchPreference } from "@/lib/rating/preferences";
-import type { RatingDisplayPreference } from "@/lib/rating/rankPolicy";
+import { MAXIMUM_KYU_RANK, ratingForKyu, type RatingDisplayPreference } from "@/lib/rating/rankPolicy";
 import {
   selectNearestCalibratedBot,
   botConfigurationKey,
@@ -111,7 +111,7 @@ type CancellationOptions = {
 };
 
 const CALIBRATED_BOT_FALLBACK_SECONDS = 10;
-const GUEST_BROWSER_BOT_RATING = 1200;
+const GUEST_BROWSER_BOT_RATING = ratingForKyu(MAXIMUM_KYU_RANK);
 const GUEST_BROWSER_BOT_RATING_DEVIATION = 350;
 const MATCH_RULES_VERSION = DEFAULT_MATCH_RULES.rulesProfile;
 
@@ -155,12 +155,12 @@ export function browserBotTargetForQueue(input: {
     || input.ratingDeviationSnapshot === undefined
     ? GUEST_BROWSER_BOT_RATING_DEVIATION
     : Number(input.ratingDeviationSnapshot);
-  const rating = Number.isFinite(parsedRating) ? parsedRating : GUEST_BROWSER_BOT_RATING;
+  const rating = Number.isFinite(parsedRating) ? parsedRating : 1_200;
   const ratingDeviation = Number.isFinite(parsedRatingDeviation)
     ? parsedRatingDeviation
     : GUEST_BROWSER_BOT_RATING_DEVIATION;
   return {
-    rating: Math.max(500, Math.min(2_100, Math.round(rating))),
+    rating: Math.max(GUEST_BROWSER_BOT_RATING, Math.min(2_100, Math.round(rating))),
     ratingDeviation: Math.max(80, Math.min(350, Math.round(ratingDeviation))),
   };
 }

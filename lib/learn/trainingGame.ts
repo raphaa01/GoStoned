@@ -11,9 +11,10 @@ import {
   type JapanesePersistedMove,
 } from "@/lib/game/japaneseKo";
 import type { Board, BoardSize, Stone } from "@/lib/game/types";
+import { MAXIMUM_KYU_RANK, ratingForKyu } from "@/lib/rating/rankPolicy";
 
 export const TRAINING_KYU_MIN = 1;
-export const TRAINING_KYU_MAX = 28;
+export const TRAINING_KYU_MAX = MAXIMUM_KYU_RANK;
 
 export type TrainingPosition = Readonly<{
   boardSize: BoardSize;
@@ -43,8 +44,9 @@ export function kyuToBotRating(kyu: number): number {
   if (!Number.isInteger(kyu) || kyu < TRAINING_KYU_MIN || kyu > TRAINING_KYU_MAX) {
     throw new RangeError(`Training rank must be ${TRAINING_KYU_MIN} through ${TRAINING_KYU_MAX} kyu.`);
   }
-  const continuous = 600
-    + ((TRAINING_KYU_MAX - kyu) / (TRAINING_KYU_MAX - TRAINING_KYU_MIN)) * 1_500;
+  if (kyu >= 18) return ratingForKyu(kyu);
+  // Preserve the established training levels above the beginner range.
+  const continuous = 600 + ((28 - kyu) / 27) * 1_500;
   return Math.round(continuous / 50) * 50;
 }
 

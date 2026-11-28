@@ -4,6 +4,15 @@ export const DEFAULT_RATING_DISPLAY_PREFERENCE = "both" as const;
 const KYU_CEILING_RATING = 2000;
 const KYU_RATING_STEP = 50;
 const DAN_RATING_STEP = 100;
+export const MAXIMUM_KYU_RANK = 30;
+
+/** GoStone's nominal rating for a Kyu rank. */
+export function ratingForKyu(kyu: number): number {
+  if (!Number.isInteger(kyu) || kyu < 1 || kyu > MAXIMUM_KYU_RANK) {
+    throw new RangeError(`Kyu rank must be between 1 and ${MAXIMUM_KYU_RANK}.`);
+  }
+  return KYU_CEILING_RATING - kyu * KYU_RATING_STEP;
+}
 
 export type GoRank = Readonly<{
   kind: "kyu" | "dan";
@@ -43,7 +52,7 @@ export function deriveGoRank(rating: number): GoRank {
   if (rating < KYU_CEILING_RATING) {
     return Object.freeze({
       kind: "kyu",
-      value: clamp(Math.ceil((KYU_CEILING_RATING - rating) / KYU_RATING_STEP), 1, 30),
+      value: clamp(Math.ceil((KYU_CEILING_RATING - rating) / KYU_RATING_STEP), 1, MAXIMUM_KYU_RANK),
       policyVersion: RANK_CONVERSION_POLICY_VERSION,
     });
   }
@@ -58,7 +67,7 @@ export function deriveGoRank(rating: number): GoRank {
 export function goRankRatingRange(rating: number): [number, number] {
   const rank = deriveGoRank(rating);
   if (rank.kind === "kyu") return [
-    rank.value === 30 ? -Infinity : KYU_CEILING_RATING - rank.value * KYU_RATING_STEP,
+    rank.value === MAXIMUM_KYU_RANK ? -Infinity : ratingForKyu(rank.value),
     KYU_CEILING_RATING - (rank.value - 1) * KYU_RATING_STEP,
   ];
   return [
@@ -74,7 +83,7 @@ export function formatGoRank(
   if (rank.kind !== "kyu" && rank.kind !== "dan") {
     throw new RangeError("Rank kind must be kyu or dan.");
   }
-  const maximum = rank.kind === "kyu" ? 30 : 9;
+  const maximum = rank.kind === "kyu" ? MAXIMUM_KYU_RANK : 9;
   if (!Number.isInteger(rank.value) || rank.value < 1 || rank.value > maximum) {
     throw new RangeError(`Rank value must be between 1 and ${maximum}.`);
   }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GOSTONE_BOT_MODEL } from "@/lib/bot/modelV1";
+import { deriveGoRank } from "@/lib/rating/rankPolicy";
 import {
   applyTrainingAction,
   createTrainingPosition,
@@ -14,11 +15,16 @@ test("training kyu ranks map onto the browser model strength range", () => {
   assert.equal(kyuToBotRating(6), 1_800);
   assert.equal(kyuToBotRating(12), 1_500);
   assert.equal(kyuToBotRating(17), 1_200);
-  assert.equal(kyuToBotRating(23), 900);
-  assert.equal(kyuToBotRating(TRAINING_KYU_MAX), 600);
+  assert.equal(TRAINING_KYU_MAX, 30);
+  assert.equal(kyuToBotRating(20), 1000);
+  assert.equal(kyuToBotRating(25), 750);
+  assert.equal(kyuToBotRating(30), 500);
+  for (let kyu = 18; kyu <= TRAINING_KYU_MAX; kyu += 1) {
+    assert.equal(deriveGoRank(kyuToBotRating(kyu)).value, kyu);
+  }
   assert.equal(GOSTONE_BOT_MODEL.rules, "japanese");
   assert.throws(() => kyuToBotRating(0), RangeError);
-  assert.throws(() => kyuToBotRating(29), RangeError);
+  assert.throws(() => kyuToBotRating(31), RangeError);
 });
 
 test("a local training position applies captures and ends play after two passes", () => {

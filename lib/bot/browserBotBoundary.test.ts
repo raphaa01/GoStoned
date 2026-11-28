@@ -63,7 +63,7 @@ test("the ten-second browser AI fallback serves guests and rated accounts", () =
   assert.deepEqual(browserBotTargetForQueue({
     ratingSnapshot: null,
     ratingDeviationSnapshot: null,
-  }), { rating: 1200, ratingDeviation: 350 });
+  }), { rating: 500, ratingDeviation: 350 });
   assert.deepEqual(browserBotTargetForQueue({
     ratingSnapshot: 1460,
     ratingDeviationSnapshot: 180,
