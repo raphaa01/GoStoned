@@ -104,8 +104,9 @@ Untergrenze 600 maßgeblich.
 
 Für die Anfängerprofile bewertet der Worker plausible Modellkandidaten
 auch anhand direkter Schläge, Rettungen, Verbindungen und Atari-Drohungen.
-Bei 30 Kyu zählen Gelegenheiten nahe dem letzten Zug am stärksten. Eine
-nahe Verbindung kann dadurch einen größeren Zug anderswo verdrängen.
+Bei 30 Kyu zählen Gelegenheiten nahe den letzten Zügen am stärksten. Eine
+nahe Verbindung oder weitere Sicherung der zuletzt gespielten eigenen
+Gruppe kann dadurch einen größeren Zug anderswo verdrängen.
 Mit steigender Spielstärke zählen Gelegenheiten auf dem ganzen Brett
 stärker. Die Wertung einer Atari-Drohung berücksichtigt zunehmend, ob
 sich die angegriffene Gruppe durch eine unmittelbare Antwort befreien kann.

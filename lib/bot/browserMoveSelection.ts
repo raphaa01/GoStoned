@@ -25,8 +25,8 @@ export function browserBotSelectionProfile(targetRating: number) {
     beginnerWeight,
     candidateLimit,
     temperature,
-    maximumLogitGap: maximumLogitGap + Math.log(8) * beginner,
-    maximumPriorityGap: maximumLogitGap * (1 - beginnerWeight) + 0.35 * beginnerWeight,
+    maximumLogitGap: maximumLogitGap + Math.log(32) * beginnerWeight,
+    maximumPriorityGap: maximumLogitGap * (1 - beginnerWeight) + 0.25 * beginnerWeight,
   };
 }
 
@@ -45,7 +45,7 @@ export function selectBrowserBotMove(
       || (safeAlternative !== false && maximum - logit < profile.maximumLogitGap))
     .map(({ move, logit, beginnerPriority }) => ({
       move,
-      priority: (logit - maximum) * (1 - 0.65 * profile.beginnerWeight)
+      priority: (logit - maximum) * (1 - 0.75 * profile.beginnerWeight)
         + (profile.beginnerWeight > 0 ? profile.beginnerWeight * (beginnerPriority?.() ?? 0) : 0),
     }))
     .sort((left, right) => right.priority - left.priority);

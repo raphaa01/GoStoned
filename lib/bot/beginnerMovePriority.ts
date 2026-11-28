@@ -14,6 +14,7 @@ export function createBeginnerMovePriority(
   const { board, toMove } = position;
   const opponent = toMove === "black" ? "white" : "black";
   const lastMove = position.moves.at(-1);
+  const lastOwnMove = position.moves.findLast((move) => move.color === toMove && !move.isPass);
   const groups = new Map<number, Group>();
   const pointIndex = ({ x, y }: Position) => y * position.boardSize + x;
 
@@ -67,6 +68,20 @@ export function createBeginnerMovePriority(
       ? Math.abs(lastMove.x - point.x) + Math.abs(lastMove.y - point.y)
       : 0;
     const attention = 1 - 0.8 * beginner * Math.min(1, Math.max(0, (distance - 2) / 4));
-    return attention * Math.max(capture, rescue, connection, gainsLiberties ? 0.65 : 0, pressure);
+    // A novice often keeps developing a nearby group or follows the opponent's
+    // last move even when the local exchange can wait.
+    const followsPlay = lastMove && !lastMove.isPass && (ownGroups.size > 0 || opposingGroups.size > 0)
+      ? 1.9 * beginner ** 2 * Math.max(0, 1 - distance / 4)
+      : 0;
+    const ownDistance = lastOwnMove?.x != null && lastOwnMove.y != null
+      ? Math.abs(lastOwnMove.x - point.x) + Math.abs(lastOwnMove.y - point.y)
+      : Infinity;
+    // Staying near the group just played can feel safer than taking a bigger
+    // move elsewhere, even when that group already has room to breathe.
+    const reinforcesOwnGroup = ownGroups.size > 0 && ownLiberties > 2
+      ? 4.2 * beginner * (2 - beginner) * Math.max(0, 1 - ownDistance / 5)
+      : 0;
+    return Math.max(followsPlay, reinforcesOwnGroup)
+      + attention * Math.max(capture, rescue, connection, gainsLiberties ? 0.65 : 0, pressure);
   };
 }

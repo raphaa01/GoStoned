@@ -132,12 +132,25 @@ test("30 kyu can connect nearby stones and overlook the same capture it sees loc
   assert.ok(capturesAt20 > 65, `20 kyu saw only ${capturesAt20} captures`);
 });
 
+test("30 kyu can overinvest in its own safe group instead of switching areas", () => {
+  const position = tacticalPosition([[2, 2, "black"], [7, 7, "white"]]);
+  const policy = tacticalPolicy([[7, 6, 0], [3, 2, -3]]);
+  for (const gameId of ["first", "second", "third"]) {
+    assert.deepEqual(chooseBrowserBotMove({ ...position, gameId }, policy, settledOwnership, "v8"),
+      { kind: "play", x: 3, y: 2 });
+    assert.deepEqual(chooseBrowserBotMove({ ...position, gameId, targetRating: 1100 }, policy, settledOwnership, "v8"),
+      { kind: "play", x: 7, y: 6 });
+  }
+});
+
 test("stronger beginners distinguish a forcing atari from one with an easy escape", () => {
   const position = tacticalPosition([
     [1, 2, "black"], [2, 1, "black"], [2, 2, "white"],
-    [8, 0, "black"], [6, 1, "black"], [8, 1, "black"], [7, 0, "white"],
+    [8, 0, "black"], [6, 1, "black"], [8, 1, "black"], [7, 0, "white"], [8, 8, "black"],
   ]);
-  const moves = [...position.moves, { color: "white" as const, x: null, y: null, isPass: true, moveNumber: 8, createdAt: "" }];
+  const moves = [...position.moves, {
+    color: "white" as const, x: null, y: null, isPass: true, moveNumber: position.moves.length + 1, createdAt: "",
+  }];
   const priorHashes = new Set(replayMovesWithPrisoners(9, moves).positionHistory);
   const points = [{ x: 3, y: 2 }, { x: 6, y: 0 }];
 

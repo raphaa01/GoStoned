@@ -94,7 +94,7 @@ test("model priority gradually replaces the beginner priorities through 18 kyu",
     const before = browserBotSelectionProfile(boundary - 0.001);
     const after = browserBotSelectionProfile(boundary + 0.001);
     assert.ok(Math.abs(before.temperature - after.temperature) < 0.00001);
-    assert.ok(Math.abs(before.maximumLogitGap - after.maximumLogitGap) < 0.00001);
+    assert.ok(Math.abs(before.maximumLogitGap - after.maximumLogitGap) < 0.00003);
     assert.ok(Math.abs(before.beginnerWeight - after.beginnerWeight) < 0.00001);
     assert.ok(Math.abs(before.maximumPriorityGap - after.maximumPriorityGap) < 0.00002);
   }
