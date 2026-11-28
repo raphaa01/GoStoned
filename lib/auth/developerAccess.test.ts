@@ -51,15 +51,16 @@ test("authenticated sessions derive current developer entitlements server-side",
   assert.equal(await getSessionUser("A".repeat(43), async () => null), null);
 });
 
-test("developer can open every real lesson without forging completion; ordinary linear gates remain", () => {
+test("developer can open every real lesson without forging completion; ordinary foundational gates remain", () => {
   const progress = emptyLearnProgress();
   const before = JSON.stringify(progress);
-  LEARN_LESSONS.forEach((_, index) => {
-    assert.equal(canOpenLearnLesson(false, index, 0, true), true);
-    assert.equal(canOpenLearnLesson(false, index, 0, false), index === 0);
+  const completed = new Set(progress.completedLessonIds);
+  LEARN_LESSONS.forEach(({ id }) => {
+    assert.equal(canOpenLearnLesson(id, completed, true), true);
+    assert.equal(canOpenLearnLesson(id, completed), id === "s1-board");
   });
-  assert.equal(canOpenLearnLesson(true, 5, 0, false), true);
-  assert.equal(canOpenLearnLesson(false, -1, 0, true), false);
+  completed.add("s2-ko");
+  assert.equal(canOpenLearnLesson("s2-ko", completed), true);
   assert.equal(JSON.stringify(progress), before);
   assert.deepEqual(progress.completedLessonIds, []);
   assert.deepEqual(progress.completedStages, []);

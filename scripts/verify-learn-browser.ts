@@ -5,7 +5,7 @@ import { continuesOwnTurn } from "../lib/learn/lessonFlow";
 import { allGroups, chooseLearnBotMove, createLearnGame, groupLiberties, legalLearnMoves, playLearnMove, passLearnMove, storedLearnMoves, territoryPoints, withLearnTurn } from "../lib/learn/lessonEngine";
 import type { Board, BoardSize, Position } from "../lib/game/types";
 import type { GoStoneBotPosition, GoStoneBotWorkerResponse, GoStoneBotMove } from "../lib/bot/modelV1";
-import { boardHash, getNeighbors } from "../lib/game/goEngine";
+import { boardHash } from "../lib/game/goEngine";
 import { scoreLearnGame } from "../lib/learn/gameScoring";
 import "dotenv/config";
 import { closePool, getPool } from "../lib/db";
@@ -101,21 +101,7 @@ async function strongTestMove(page: Page, input: GoStoneBotPosition) {
   },input);
 }
 
-function finishCandidate(record: ReturnType<typeof createLearnGame>):Position|null {
-  let best:Position|null=null,bestScore=-Infinity;
-  for(const point of legalLearnMoves(record)) {
-    const neighbors=getNeighbors(record.board,point);
-    if(neighbors.every((p)=>record.board[p.y][p.x]==="black"))continue; // preserve eyes
-    const next=playLearnMove(record,point);if(!next.ok||(!next.captured.length&&point.liberties<2))continue;
-    const rescue=neighbors.some((p)=>record.board[p.y][p.x]==="black"&&groupLiberties(record.board,p).length===1);
-    const score=next.captured.length*10000+Number(rescue)*1000+territoryPoints(next.position.board,"black").length*50-territoryPoints(next.position.board,"white").length*50
-      +neighbors.filter((p)=>record.board[p.y][p.x]==="black").length*12+neighbors.filter((p)=>record.board[p.y][p.x]==="white").length*6+Math.min(point.liberties,4)*4;
-    if(score>bestScore){best=point;bestScore=score;}
-  }
-  return best;
-}
-
-async function playGame(page: Page, capture: boolean, advance: ReturnType<Page["getByRole"]>, requireWin=false) {
+async function playGame(page: Page, capture: boolean, advance: ReturnType<Page["getByRole"]>) {
   let previousBlackBoard: Board | null = null;
   let record=createLearnGame(capture?5:Math.sqrt(await page.getByRole("gridcell").count()));
   for (let turn = 0; turn < 850; turn++) {
@@ -123,13 +109,25 @@ async function playGame(page: Page, capture: boolean, advance: ReturnType<Page["
     if (await finish.isEnabled()) return;
     const confirm = page.getByRole("button", {name: "Markierung bestätigen und zählen", exact: true});
     if (await confirm.count()) {
+      const board = await readBoard(page);
+      const territory = new Set([...territoryPoints(board, "black"), ...territoryPoints(board, "white")]
+        .map((point) => point.y * board.length + point.x));
+      const ordinaryDame = board.flat().findIndex((stone, index) => stone === null && !territory.has(index));
+      if (ordinaryDame >= 0) {
+        await page.getByRole("button", { name: "Neutrale Bereiche", exact: true }).click();
+        await page.getByRole("gridcell").nth(ordinaryDame).click();
+        await expect(page.getByText("Dieser Punkt ist bereits neutral und zählt für keine Seite.", { exact: true })).toBeVisible();
+      }
       await confirm.click();
       await expect(page.locator(".learn-game__score")).toBeVisible();
-      if(requireWin&&!(await finish.isEnabled()))throw new Error("The verification player lost the win checkpoint; progression correctly stays locked");
       await expect(finish).toBeEnabled();
       return;
     }
-    await expect(page.locator(".learn-game__status strong")).toHaveText("Du bist am Zug", {timeout: 30_000});
+    await expect.poll(async () => (await finish.isEnabled())
+      || await page.locator(".learn-game__status strong").innerText() === "Du bist am Zug"
+      || await confirm.count() > 0, { timeout: 30_000 }).toBeTruthy();
+    if (await finish.isEnabled()) return;
+    if (await confirm.count()) continue;
     const board = await readBoard(page);
     if(!capture&&record.turn==="white") {
       let white:Position|null=null;
@@ -141,10 +139,9 @@ async function playGame(page: Page, capture: boolean, advance: ReturnType<Page["
     const black = withLearnTurn({...createLearnGame(board.length), board,
       history:previousBlackBoard ? [boardHash(previousBlackBoard),boardHash(board)] : [boardHash(board)],
     }, "black");
-    const action = capture ? null : await strongTestMove(page,{gameId:"verify-full",boardSize:board.length as BoardSize,board,moves:storedLearnMoves(record),toMove:"black",komi:6.5,targetRating:requireWin?2100:1200,gameVersion:record.moves.length});
-    const rawScore=territoryPoints(board,"black").length+record.capturedWhiteByBlack-territoryPoints(board,"white").length-record.capturedBlackByWhite;
-    const point = capture ? captureCandidate(board) : action?.kind==="play" ? action : requireWin&&rawScore<=6.5 ? finishCandidate(record) : null;
-    if ((!point || (!requireWin&&(turn > board.length*board.length||occupied > board.length*board.length*0.8))) && !capture) {
+    const action = capture ? null : await strongTestMove(page,{gameId:"verify-full",boardSize:board.length as BoardSize,board,moves:storedLearnMoves(record),toMove:"black",komi:6.5,targetRating:1200,gameVersion:record.moves.length});
+    const point = capture ? captureCandidate(board) : action?.kind==="play" ? action : null;
+    if ((!point || (turn > board.length * board.length || occupied > board.length * board.length * 0.8)) && !capture) {
       previousBlackBoard = board;
       await page.getByRole("button", {name: "Passen", exact: true}).click();
       if (await page.getByText(/Auf dem Brett gibt es noch offene Bereiche/).count()) await page.getByRole("button", {name: "Passen", exact: true}).click();
@@ -165,7 +162,9 @@ async function playGame(page: Page, capture: boolean, advance: ReturnType<Page["
 }
 
 async function walkLesson(page: Page, lesson: LearnLesson) {
-  await page.getByRole("button", {name: `Weiterlernen: ${line(lesson.title, "de")}`, exact:true}).click();
+  await page.locator(`#learn-stage-${lesson.stage} .learn-route-node`).filter({
+    has: page.getByText(line(lesson.title, "de"), { exact: true }),
+  }).click();
   for (const [index, step] of lesson.steps.entries()) {
     await expect(page.locator(".learn-player")).toHaveAttribute("data-step-id", step.id);
     await expect(page.getByRole("heading", {name:line(lesson.title,"de"),exact:true})).toBeVisible();
@@ -186,9 +185,19 @@ async function walkLesson(page: Page, lesson: LearnLesson) {
     }
     if (step.size || gameStep) await verifyBoardGeometry(page);
     if (step.kind === "capture-game" || step.kind === "guided-game" || step.kind === "beginner-game") {
-      await playGame(page, step.kind === "capture-game",advance,step.requireWin);
+      await playGame(page, step.kind === "capture-game",advance);
     } else if (step.kind === "pass") {
       await page.getByRole("button", {name:"Passen",exact:true}).click();
+    } else if (step.choice) {
+      await expect(advance).toBeDisabled();
+      const wrong = step.choice.options.find((_, optionIndex) => optionIndex !== step.choice!.answer)!;
+      await page.getByRole("button", { name: line(wrong, "de"), exact: true }).click();
+      await expect(advance).toBeDisabled();
+      await page.getByRole("button", { name: line(step.choice.options[step.choice.answer], "de"), exact: true }).click();
+    } else if (step.replay) {
+      await page.getByRole("button", { name: "Nächster Zug", exact: true }).click();
+      await expect(page.getByText(step.useLatestGame ? /^Zug 1 von \d+$/ : `Zug 1 von ${step.replay.moves.length}`, { exact: !step.useLatestGame })).toBeVisible();
+      await page.getByRole("button", { name: "Nächster Lernmoment", exact: true }).click();
     } else if (step.kind !== "info") {
       await expect(advance).toBeDisabled();
       if (lesson.id === "s1-liberties" && index === 0) {
@@ -242,10 +251,10 @@ async function walkLesson(page: Page, lesson: LearnLesson) {
         continue;
       }
       await expect(advance).toBeEnabled();
-      if (lesson.id === "s1-board" && index === 3) {
-        await expect(page.locator(".interactive-learn-board__point.has-stone")).toHaveCount(3);
-        await page.getByRole("button", {name:"Neu starten",exact:true}).click();
+      if (lesson.id === "s1-board" && index === 2) {
         await expect(page.locator(".interactive-learn-board__point.has-stone")).toHaveCount(2);
+        await page.getByRole("button", {name:"Neu starten",exact:true}).click();
+        await expect(page.locator(".interactive-learn-board__point.has-stone")).toHaveCount(1);
         await expect(advance).toBeDisabled();
         await page.getByRole("gridcell").nth(targets[0].y * step.size! + targets[0].x).click();
         await expect(advance).toBeEnabled();

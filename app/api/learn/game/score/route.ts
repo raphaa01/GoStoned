@@ -6,7 +6,8 @@ import { assertAuthMutationRequest } from "@/lib/auth/credentialRequest";
 import { requireRequestUser } from "@/lib/auth/requestAuth";
 import { consumeEphemeralIpPolicyRateLimit, RATE_LIMIT_POLICIES } from "@/lib/auth/rateLimit";
 import type { BoardSize, Position } from "@/lib/game/types";
-import { scoreLearnGame } from "@/lib/learn/gameScoring";
+import { JapaneseScoringError } from "@/lib/game/japaneseScoring";
+import { reachedLearnGameEnd, scoreLearnGame } from "@/lib/learn/gameScoring";
 
 export const runtime = "nodejs";
 const invalid = () => new AuthError("Invalid learning game settlement.", 400, "invalid_request");
@@ -30,9 +31,22 @@ export async function POST(request: NextRequest) {
     const moves = body.moves.map((p: unknown) => p === null ? null : point(p, size));
     const dead = body.deadStones.map((p: unknown) => point(p, size));
     const neutral = body.neutralRegionSeeds.map((p: unknown) => point(p, size));
+    // A practice game must reach the same minimum played-move threshold as the
+    // learning bot's normal pass policy. In-board scoring exercises have fixed positions.
+    if (!reachedLearnGameEnd(moves, size)) {
+      throw new AuthError("Continue playing before scoring this practice game.", 400, "learn_game_too_early");
+    }
     try {
       return noStoreJson({ ok: true, result: scoreLearnGame(moves, dead, neutral, size) });
-    } catch {
+    } catch (error) {
+      if (error instanceof JapaneseScoringError) {
+        if (error.code === "invalid_neutral_region") {
+          throw new AuthError("Check the special neutral regions.", 400, "learn_invalid_neutral");
+        }
+        if (["invalid_dead_stone", "partial_dead_group", "dead_stone_not_in_opponent_territory"].includes(error.code)) {
+          throw new AuthError("Check the marked dead groups.", 400, "learn_invalid_dead");
+        }
+      }
       throw invalid();
     }
   } catch (error) {

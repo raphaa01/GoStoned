@@ -1,5 +1,5 @@
 import type { LearnLesson, LessonStep } from "./curriculum";
-import { b, w, p, t, task, mark, info, sequence, eyePosition, ladderSteps, DOUBLE_ATARI, NET, RACE, SNAPBACK } from "./laterLessonTools";
+import { b, w, p, t, task, mark, info, choose, sequence, eyePosition, ladderSteps, DOUBLE_ATARI, NET, RACE, SNAPBACK } from "./laterLessonTools";
 import { NET_PRACTICE, SNAPBACK_PRACTICE } from "./tacticalPractice";
 
 const double = task("two-groups", 5, DOUBLE_ATARI, "black", [p(2, 2)],
@@ -56,19 +56,39 @@ const mixed: LessonStep[] = [
 ];
 
 const challenge: LessonStep[] = [
-  task("challenge-double", 7, [b(2, 1), b(3, 2), w(2, 0), w(1, 1), w(3, 0), w(4, 1), w(4, 2), w(3, 3)], "white", [p(3, 1)],
-    t("Weiß ist am Zug. Bedrohe die zwei getrennten schwarzen Steine gleichzeitig von oben.", "White to play. Threaten both separate black stones at once from above."),
-    t("Beide schwarzen Steine stehen im Atari. Schwarz muss sich für einen entscheiden.", "Both black stones are in atari. Black has to choose one."),
-    t("Suche eine gemeinsame Freiheit der beiden schwarzen Steine.", "Find a liberty shared by both black stones.")),
+  {
+    ...task("challenge-double", 7, [b(2, 1), b(3, 2), w(2, 0), w(1, 1), w(3, 0), w(4, 1), w(4, 2), w(3, 3)], "white", [p(3, 1)],
+      t("Setze beide schwarzen Steine gleichzeitig ins Atari. Prüfe danach, ob der Gegner beide retten kann.", "Put both black stones in atari with one move. Then check whether the opponent can save both."),
+      t("Schwarz verbindet die Steine über ihre andere gemeinsame Freiheit. Die Gruppe hat jetzt zwei Freiheiten. Prüfe bei einem Doppel-Atari immer, ob sich die Gruppen verbinden können.", "Black connects through their other shared liberty. The group now has two liberties. In a double atari, always check whether the groups can connect."),
+      t("Suche eine gemeinsame Freiheit der beiden schwarzen Steine.", "Find a liberty shared by both black stones.")),
+    replies: [p(2, 2)],
+  },
   task("challenge-capture", 7, [b(1, 0), b(1, 1), w(0, 0), w(2, 0), w(2, 1), w(1, 2)], "black", [p(0, 1)],
     t("Die schwarze Gruppe steht im Atari. Finde den Zug, der ihr zusätzliche Freiheiten gibt.", "The black group is in atari. Find the move that gives it more liberties."),
     t("Schwarz schlägt den weißen Eckstein. Der frei gewordene Eckpunkt gibt Schwarz wieder Luft.", "Black captures the white corner stone. The newly empty corner point gives Black breathing room."),
     t("Prüfe die Freiheit, die Schwarz mit dem weißen Eckstein teilt.", "Check the liberty Black shares with the white corner stone.")),
 ];
 
+const fullLadder = ladderSteps();
+const compressedLadder: LessonStep[] = [
+  ...fullLadder.slice(0, 3),
+  {
+    ...info("ladder-replay", 7, fullLadder[3].stones!, t("Die Leiter verläuft abwechselnd zur Seite und nach unten. Verfolge die weißen Freiheiten bis zum Rand.", "The ladder alternates sideways and down. Track White's liberties all the way to the edge.")),
+    replay: {
+      moves: fullLadder.slice(3, 9).flatMap((step) => [step.targets![0], ...(step.replies ?? [])]),
+      moments: {
+        0: t("Weiß hat zwei Freiheiten. Was passiert, wenn du in die falsche Richtung jagst?", "White has two liberties. What happens if you chase in the wrong direction?"),
+        6: t("Obwohl die weiße Gruppe wächst, bleiben nur zwei Freiheiten.", "The white group grows but still has only two liberties."),
+        12: t("Der Rand unterbricht die Treppe. Weiß bleibt eine Freiheit.", "The edge ends the staircase. White has one liberty left."),
+      },
+    },
+  },
+  { ...fullLadder[9], continuePosition: false },
+];
+
 export const STAGE_FOUR: readonly LearnLesson[] = [
   {
-    id: "s4-double-atari", stage: 4, title: t("Double Atari", "Double atari"), minutes: 3, steps: [
+    id: "s4-double-atari", stage: 4, title: t("Double Atari", "Double atari"), steps: [
       double,
       {
         ...double, id: "diagonal-0-diagonal-groups", stones: [w(1, 1), w(2, 2), b(1, 0), b(1, 2), b(2, 3)], targets: [p(2, 1)],
@@ -76,33 +96,43 @@ export const STAGE_FOUR: readonly LearnLesson[] = [
       },
     ],
   },
-  { id: "s4-ladder", stage: 4, title: t("Leiter", "Ladder"), minutes: 5, steps: ladderSteps() },
+  { id: "s4-ladder", stage: 4, title: t("Leiter", "Ladder"), steps: compressedLadder },
   {
-    id: "s4-ladder-breaker", stage: 4, title: t("Eine Leiter brechen", "Ladder breaker"), minutes: 2, steps: [
-      { ...ladderSteps(true)[2], continuePosition: false },
+    id: "s4-ladder-breaker", stage: 4, title: t("Eine Leiter brechen", "Ladder breaker"), steps: [
       mark("support", 7, [w(1, 1), b(0, 1), b(1, 0), b(2, 0), w(4, 2)], [p(4, 2)], t("Welche weiße Unterstützung liegt auf dem Weg der Leiter?", "Which supporting white stone lies in the ladder's path?"), t("Dieser Stein gibt Weiß beim Verbinden zusätzliche Freiheiten. Prüfe solche Steine vor dem Verfolgen.", "Connecting to this stone gives White extra liberties. Check for such stones before chasing."), "stone"),
+      { ...ladderSteps(true)[2], continuePosition: false },
     ],
   },
   {
-    id: "s4-net", stage: 4, title: t("Netz / Geta", "Net / geta"), minutes: 4, steps: [
+    id: "s4-net", stage: 4, title: t("Netz / Geta", "Net / geta"), steps: [
       info("net-term", 5, NET, t("Ein Netz schließt Fluchtwege mit Abstand ein. Setze die Umfassung und stoppe danach die Fluchtversuche von Weiß.", "A net encloses escape routes from a distance. Set the enclosure, then stop White's escape attempts.")),
       ...NET_PRACTICE,
+      {
+        ...info("other-exit", 5, NET, t("Weiß kann nach dem Netzzug auch zur anderen Seite ausweichen. Spiele die zweite Fluchtrichtung ab.", "White can also run in the other direction after the net. Play through that escape.")),
+        replay: {
+          moves: [p(2, 2), p(1, 2), p(0, 2), p(2, 1), p(2, 0)],
+          moments: {
+            2: t("Weiß läuft zuerst nach unten. Schwarz blockiert dort.", "White runs down first. Black blocks that way."),
+            5: t("Auch die zweite Fluchtrichtung führt zum Schlag. Prüfe vor einem Netz beide Ausgänge.", "The other route also ends in capture. Check both exits before playing a net."),
+          },
+        },
+      },
     ],
   },
   {
-    id: "s4-snapback", stage: 4, title: t("Snapback", "Snapback"), minutes: 3, steps: [
+    id: "s4-snapback", stage: 4, title: t("Snapback", "Snapback"), steps: [
       info("snapback-term", 5, SNAPBACK, t("Beim Snapback opferst du einen Stein und schlägst danach eine größere Gruppe zurück. Prüfe nach dem gegnerischen Schlag ihre letzte Freiheit.", "In snapback, you sacrifice one stone and then recapture a larger group. After the opponent captures, check that group's last liberty.")),
       ...SNAPBACK_PRACTICE,
     ],
   },
   {
-    id: "s4-throw-in", stage: 4, title: t("Einwerfen", "Throw-in"), minutes: 3, steps: [
+    id: "s4-throw-in", stage: 4, title: t("Einwerfen", "Throw-in"), steps: [
       info("purpose", 7, eye, t("Ein Einwurf besetzt einen empfindlichen Punkt innerhalb einer gegnerischen Form. Hier greifst du den Raum an, den Schwarz für zwei Augen braucht.", "A throw-in occupies a vulnerable point inside the opponent's shape. Here it targets the space Black needs to make two eyes.")),
       ...throwIn,
     ],
   },
   {
-    id: "s4-shortage", stage: 4, title: t("Eine Freiheit zu wenig", "Shortage of liberties"), minutes: 3, steps: [
+    id: "s4-shortage", stage: 4, title: t("Eine Freiheit zu wenig", "Shortage of liberties"), steps: [
       mark("count", 5, sharedCorner, [p(1, 0)], t("Die beiden schwarzen Steine sind getrennt, teilen aber ihre letzte Freiheit. Markiere sie.", "The black stones are separate but share their last liberty. Mark it."), t("Dieser eine Punkt hält beide Steine auf dem Brett.", "This single point keeps both stones on the board.")),
       {
         id: "cannot-connect", kind: "illegal", size: 5, stones: sharedCorner, toPlay: "black", targets: [p(1, 0)], expectedError: "suicide",
@@ -113,22 +143,26 @@ export const STAGE_FOUR: readonly LearnLesson[] = [
         t("Weiß kann dort legal setzen, weil es damit beide schwarzen Steine schlägt. Die leeren Punkte zeigen, wo sie standen.", "White can play there legally because it captures both black stones. The empty points show where they stood.")),
     ],
   },
-  { id: "s4-semeai", stage: 4, title: t("Schlagrennen / Semeai", "Capturing race / semeai"), minutes: 4, steps: [
+  { id: "s4-semeai", stage: 4, title: t("Schlagrennen / Semeai", "Capturing race / semeai"), steps: [
     mark("black-liberties", 5, RACE, [p(0, 0), p(1, 0), p(0, 2), p(1, 2)], t("Die schwarze Zweiergruppe links kämpft gegen die weiße Zweiergruppe. Markiere Schwarz' Freiheiten.", "The black pair on the left races against the white pair. Mark Black's liberties."), t("Schwarz: vier Freiheiten.", "Black: four liberties.")),
     mark("white-liberties", 5, RACE, [p(2, 0), p(2, 2), p(3, 2)], t("Markiere jetzt die Freiheiten der weißen Zweiergruppe.", "Now mark the white pair's liberties."), t("Weiß: drei Freiheiten. Schwarz beginnt und kann zuerst schlagen.", "White: three liberties. Black moves first and can capture first.")),
     ...race,
     mark("shared", 5, [b(1, 1), w(2, 2)], [p(2, 1), p(1, 2)], t("Hier sind zwei Freiheiten gemeinsam: Sie grenzen direkt an beide Farben. Markiere nur diese.", "Here two liberties are shared: they touch both colors directly. Mark only those."), t("Eine gemeinsame Freiheit gehört beiden Gruppen. Ihr Besetzen nimmt auch der eigenen Gruppe eine Freiheit.", "A shared liberty belongs to both groups. Filling it also takes a liberty from your own group.")),
   ] },
 
-  { id: "s4-sacrifice", stage: 4, title: t("Ein Stein als Opfer", "Sacrifice"), minutes: 3, steps: sacrifice },
+  { id: "s4-sacrifice", stage: 4, title: t("Ein Stein als Opfer", "Sacrifice"), steps: sacrifice },
   {
-    id: "s4-tesuji", stage: 4, title: t("Was heißt Tesuji?", "What is a tesuji?"), minutes: 3, steps: [
+    id: "s4-tesuji", stage: 4, title: t("Was heißt Tesuji?", "What is a tesuji?"), steps: [
       task("rescue-and-atari", 5, [b(2, 0), w(3, 0), w(1, 1), w(2, 1), b(1, 2), b(2, 2), b(3, 1)], "black", [p(1, 0)],
         t("Der schwarze Stein am oberen Rand steht im Atari. Rette ihn und bringe gleichzeitig die weiße Zweiergruppe ins Atari.", "The black stone at the top is in atari. Save it and put the white pair in atari in the process."),
         t("Die schwarze Gruppe entkommt und Weiß hat nur noch eine Freiheit. Ein wirkungsvoller lokaler Zug wie dieser heißt Tesuji.", "The black group escapes and White has only one liberty left. An effective local move like this is called a tesuji."),
         t("Prüfe am Rand die letzte Freiheit deines Steins.", "Check your stone's last liberty on the edge.")),
+      { ...choose("outside-first", t("Der freie Punkt zwischen den beiden Gruppen zählt für beide Seiten. Welche Freiheiten greifst du in diesem Schlagrennen zuerst an?", "The empty point between the groups counts for both sides. Which liberties do you attack first in this race?"),
+        [t("Äußere Freiheiten des Gegners", "The opponent's outside liberties"), t("Sofort die gemeinsame Freiheit", "The shared liberty immediately")], 0,
+        t("Äußere Freiheiten schwächen zuerst nur den Gegner. Die gemeinsame Freiheit kann auch deine eigene Gruppe ins Atari setzen.", "Outside liberties weaken only the opponent first. The shared liberty can also put your own group in atari."),
+        t("Prüfe nach dem Zug die verbleibenden Freiheiten beider Farben.", "Check both groups' remaining liberties after the move.")), size: 5, stones: [b(1, 1), b(1, 2), w(3, 1), w(3, 2)] },
     ],
   },
-  { id: "s4-mix", stage: 4, title: t("Taktik-Mix", "Tactics mix"), minutes: 4, steps: mixed },
-  { id: "s4-challenge", stage: 4, title: t("Taktik-Challenge", "Tactics challenge"), minutes: 4, challenge: true, steps: challenge },
+  { id: "s4-mix", stage: 4, title: t("Taktik-Mix", "Tactics mix"), steps: mixed },
+  { id: "s4-challenge", stage: 4, title: t("Taktik-Challenge", "Tactics challenge"), challenge: true, steps: challenge },
 ];

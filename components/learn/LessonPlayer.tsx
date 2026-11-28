@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, Check, Lightbulb, RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { boardHash } from "@/lib/game/goEngine";
 import type { Board, Position } from "@/lib/game/types";
 import { formatLearn, learnUiCopy, line, type LearnLesson } from "@/lib/learn/curriculum";
@@ -12,10 +12,13 @@ import {
   createLearnGame,
   passLearnMove,
   playLearnMove,
+  replayLearnMoves,
+  learnReviewMoments,
   samePoint,
   withLearnTurn,
   type LearnGamePosition,
 } from "@/lib/learn/lessonEngine";
+import { clearLearnGameDraft, readLatestLearnGame } from "@/lib/learn/gameDraft";
 import { LearnGame } from "./LearnGame";
 import { InteractiveLearnBoard } from "./InteractiveLearnBoard";
 import { LearnTeacher } from "./LearnTeacher";
@@ -27,7 +30,8 @@ type LessonPlayerProps = Readonly<{
   onBack: () => void;
   onStep: (step: number) => void;
   onComplete: (outcome?: "won" | "lost" | "completed") => void;
-  onAttempt?: (outcome: "lost") => void;
+  gameDraftKey: string;
+  lastGameKey: string;
 }>;
 
 function positionForStep(lesson: LearnLesson, stepIndex: number, previous?: LearnGamePosition | null): LearnGamePosition | null {
@@ -44,7 +48,7 @@ function positionForStep(lesson: LearnLesson, stepIndex: number, previous?: Lear
   return position;
 }
 
-export function LessonPlayer({ lesson, locale, initialStep, onBack, onStep, onComplete, onAttempt }: LessonPlayerProps) {
+export function LessonPlayer({ lesson, locale, initialStep, onBack, onStep, onComplete, gameDraftKey, lastGameKey }: LessonPlayerProps) {
   const copy = learnUiCopy(locale);
   let safeInitial = Math.min(Math.max(initialStep, 0), lesson.steps.length - 1);
   // Free placements cannot be reconstructed from a step number alone.
@@ -53,6 +57,8 @@ export function LessonPlayer({ lesson, locale, initialStep, onBack, onStep, onCo
   const [stepIndex, setStepIndex] = useState(safeInitial);
   const [position, setPosition] = useState<LearnGamePosition | null>(() => positionForStep(lesson, safeInitial));
   const stepStart = useRef(position);
+  const [replayIndex, setReplayIndex] = useState(0);
+  const [replayPlaying, setReplayPlaying] = useState(false);
   const [selected, setSelected] = useState<Position[]>([]);
   const [solved, setSolved] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -64,6 +70,38 @@ export function LessonPlayer({ lesson, locale, initialStep, onBack, onStep, onCo
   const [waitingForReply, setWaitingForReply] = useState(false);
   const replyTimer = useRef<number | null>(null);
   const step = lesson.steps[stepIndex];
+  const [latestGame] = useState(() => lesson.steps.some((item) => item.useLatestGame)
+    ? readLatestLearnGame(lastGameKey) : null);
+  const replay = useMemo(() => {
+    if (step.useLatestGame && latestGame) {
+      const moves = latestGame.position.moves.map((move) => move.position);
+      const moments = Object.fromEntries(learnReviewMoments(latestGame.position).map((moment) => {
+        const values = { count: moment.count, coordinate: moment.coordinate };
+        return [moment.moveNumber, {
+          de: formatLearn(learnUiCopy("de")[moment.kind], values),
+          en: formatLearn(learnUiCopy("en")[moment.kind], values),
+        }];
+      }));
+      moments[moves.length] = { de: "Das ist die Endstellung deiner Übungspartie.", en: "This is the final position of your practice game." };
+      return { moves, moments, initial: createLearnGame(latestGame.position.board.length) };
+    }
+    if (!step.replay || !step.size) return null;
+    return { ...step.replay, initial: withLearnTurn(createLearnGame(step.size, step.stones), step.toPlay ?? "black") };
+  }, [latestGame, step]);
+  const replayFrames = useMemo(() => replay ? replayLearnMoves(replay.initial, replay.moves) : null, [replay]);
+  const replayPosition = replayFrames?.[replayIndex];
+  const replayEnd = (replayFrames?.length ?? 1) - 1;
+  const replayCaption = replay?.moments?.[replayIndex];
+  const nextMoment = Object.keys(replay?.moments ?? {}).map(Number).find((moment) => moment > replayIndex);
+
+  useEffect(() => {
+    if (!replayPlaying || replayIndex >= replayEnd) return;
+    const timer = window.setTimeout(() => {
+      setReplayIndex(replayIndex + 1);
+      if (replayIndex + 1 >= replayEnd) setReplayPlaying(false);
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [replayEnd, replayIndex, replayPlaying]);
 
   useEffect(() => () => {
     if (replyTimer.current !== null) window.clearTimeout(replyTimer.current);
@@ -82,6 +120,8 @@ export function LessonPlayer({ lesson, locale, initialStep, onBack, onStep, onCo
     stepStart.current = nextPosition;
     setPosition(nextPosition);
     setSelected([]);
+    setReplayIndex(0);
+    setReplayPlaying(false);
     setSolved(false);
     setFeedback(null);
     setWrong(false);
@@ -95,7 +135,7 @@ export function LessonPlayer({ lesson, locale, initialStep, onBack, onStep, onCo
     onStep(stepIndex);
   }, [onStep, stepIndex]);
 
-  const board: Board | null = position?.board ?? (step.size ? boardFromStones(step.size, step.stones ?? []) : null);
+  const board: Board | null = replayPosition?.board ?? position?.board ?? (step.size ? boardFromStones(step.size, step.stones ?? []) : null);
   const interactive = step.kind === "play" || step.kind === "select" || step.kind === "illegal";
   const targets = step.targets ?? [];
   const success = step.success ? line(step.success, locale) : copy.correct;
@@ -212,12 +252,14 @@ export function LessonPlayer({ lesson, locale, initialStep, onBack, onStep, onCo
       resetStep(next, position);
       return;
     }
+    if (gameOutcome) clearLearnGameDraft(gameDraftKey);
     onComplete(gameOutcome);
   };
 
   const canAdvance = step.kind === "info" || solved;
+  const mayRevealTargets = (step.kind === "play" || step.kind === "illegal") && targets.length > 0 && failedAttempts >= 3;
   const presentation = lessonBoardPresentation(step, {
-    solved, wrong, hint, failedAttempts, lastMove: position?.moves.at(-1)?.position ?? null,
+    solved, wrong, hint, failedAttempts, lastMove: replayPosition ? replayPosition.moves.at(-1)?.position ?? null : position?.moves.at(-1)?.position ?? null,
   });
   const boardInteraction = step.kind === "select" ? step.selectFrom ?? "any" : "empty";
 
@@ -244,6 +286,7 @@ export function LessonPlayer({ lesson, locale, initialStep, onBack, onStep, onCo
             <p>{line(step.body, locale)}</p>
             {!waitingForReply && (task || turn) ? <strong className="learn-teacher__task">{task ?? turn}</strong> : null}
           </> : null}
+          {replayCaption ? <p role="status">{line(replayCaption, locale)}</p> : null}
           {waitingForReply ? <p className="learn-teacher__task" role="status">{copy.opponentReply}</p> : null}
           {feedback ? (
             <div aria-live="polite" className={`learn-player__feedback${wrong ? " is-wrong" : solved ? " is-success" : ""}`} role="status">
@@ -261,12 +304,17 @@ export function LessonPlayer({ lesson, locale, initialStep, onBack, onStep, onCo
             locale={locale}
             mode={gameMode}
             boardSize={step.gameSize}
-            requireWin={step.requireWin}
-            onAttempt={onAttempt}
+            draftKey={gameDraftKey}
+            lastGameKey={lastGameKey}
+            onRestart={() => {
+              setGameOutcome(undefined);
+              setSolved(false);
+              setFeedback(null);
+            }}
             onComplete={(outcome) => {
               setGameOutcome(outcome);
               setSolved(true);
-              setFeedback(outcome === "won" ? copy.challengeComplete : copy.fullGameComplete);
+              setFeedback(gameMode === "capture" ? copy.challengeComplete : copy.fullGameComplete);
             }}
           />
         ) : board ? (
@@ -292,15 +340,55 @@ export function LessonPlayer({ lesson, locale, initialStep, onBack, onStep, onCo
           {step.kind === "pass" && !solved ? (
             <button
               className="button button--primary"
-              onClick={() => { setSolved(true); setFeedback(success); }}
+              onClick={() => {
+                if (position) {
+                  let next = passLearnMove(position);
+                  for (let reply = 0; reply < (step.replies?.length ?? 0); reply++) next = passLearnMove(next);
+                  setPosition(next);
+                }
+                setSolved(true);
+                setFeedback(success);
+              }}
               type="button"
             >
               {copy.pass}
             </button>
           ) : null}
 
+          {step.choice && !solved ? (
+            <div className="learn-game__actions">
+              {step.choice.options.map((option, index) => <button className="button button--secondary" key={index} onClick={() => {
+                const correct = index === step.choice?.answer;
+                setWrong(!correct);
+                setSolved(correct);
+                setFeedback(correct ? success : step.wrong ? line(step.wrong, locale) : copy.checkAgain);
+              }} type="button">{line(option, locale)}</button>)}
+            </div>
+          ) : null}
+          {replayFrames ? (
+            <div className="learn-game__actions">
+              <span aria-live={replayPlaying ? "off" : "polite"}>{formatLearn(copy.replayProgress, { move: replayIndex, total: replayEnd })}
+                {replayPosition?.moves.at(-1)?.position === null ? ` · ${copy.replayPass}` : null}</span>
+              <button className="button button--secondary" disabled={replayIndex === 0} onClick={() => {
+                setReplayPlaying(false);
+                setReplayIndex(replayIndex - 1);
+              }} type="button">{copy.replayPrevious}</button>
+              <button className="button button--secondary" onClick={() => {
+                if (replayIndex === replayEnd) setReplayIndex(0);
+                setReplayPlaying(!replayPlaying);
+              }} type="button">{replayPlaying ? copy.replayPause : copy.replayPlay}</button>
+              <button className="button button--secondary" disabled={replayIndex === replayEnd} onClick={() => {
+                setReplayPlaying(false);
+                setReplayIndex(replayIndex + 1);
+              }} type="button">{copy.replayNext}</button>
+              {replay?.moments ? <button className="learn-text-button" onClick={() => {
+                setReplayPlaying(false);
+                setReplayIndex(nextMoment ?? 0);
+              }} type="button">{nextMoment === undefined ? copy.replayStart : copy.replayNextMoment}</button> : null}
+            </div>
+          ) : null}
           <div className="learn-player__tools">
-            {(step.hint || (step.hintArea && failedAttempts >= 3)) && !solved ? (
+            {(step.hint || mayRevealTargets) && !solved ? (
               <button className="learn-text-button" disabled={waitingForReply} onClick={() => setHint((current) => !current)} type="button"><Lightbulb aria-hidden="true" size={15} /> {copy.hint}</button>
             ) : null}
             {(wrong || selected.length > 0 || solved || continuation || waitingForReply || step.continuePosition) && !gameMode ? (
