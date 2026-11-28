@@ -27,9 +27,9 @@ test("one opponent reply is automatic, never a whole trainer explanation", () =>
   }
   assert.equal(automaticReplyCount(lessonById("s3-life-death").steps[1]), 1);
   assert.equal(lessonById("s3-life-death").steps[1].replies!.length, 2);
-  const commented = lessonById("s5-commented-game").steps.find((step) => (step.replies?.length ?? 0) > 1)!;
-  assert.ok(commented.replies!.length > 8);
-  assert.equal(automaticReplyCount(commented), 1);
+  const commented = lessonById("s5-commented-game").steps[0];
+  assert.ok(commented.replay && commented.replay.moves.length > 40);
+  assert.equal(automaticReplyCount(commented), 0);
 });
 
 test("only ongoing own decisions advance directly; new tasks, explanations and games wait", () => {
@@ -48,9 +48,11 @@ test("only ongoing own decisions advance directly; new tasks, explanations and g
     assert.equal(state.turn, next.toPlay, `${lesson.id}/${step.id}: not the learner's turn`);
     assert.equal(boardHash(state.board), boardHash(boardFromStones(next.size!, next.stones!)), `${lesson.id}: board must not jump/reset`);
   }
-  const ladder = lessonById("s4-ladder").steps.slice(0, 10);
-  assert.ok(ladder.slice(0, -1).every((step, index) => continuesOwnTurn(step, ladder[index + 1])));
-  assert.equal(continuesOwnTurn(ladder.at(-1)!, undefined), false);
+  const ladder = lessonById("s4-ladder").steps;
+  assert.ok(continuesOwnTurn(ladder[0], ladder[1]));
+  assert.ok(continuesOwnTurn(ladder[1], ladder[2]));
+  assert.equal(continuesOwnTurn(ladder[2], ladder[3]), false);
+  assert.equal(continuesOwnTurn(ladder[3], ladder[4]), false);
   const net = lessonById("s4-net").steps.filter((step) => step.kind === "play");
   assert.equal(continuesOwnTurn(net[2], net[3]), false, "A different puzzle must wait for Continue");
 });

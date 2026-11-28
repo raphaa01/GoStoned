@@ -1,95 +1,18 @@
 # GoStone learning curriculum
 
-The course follows a practical progression: first learn the rules, then learn
-why groups live or die, and only then add tactical reading and whole-board
-judgement. Every lesson should contain one short idea and one board action.
+The course has eight stages and 120 lessons shared by the website and both mobile apps.
 
-## Chapter 1 — The basic rules
+- **First stones.** Learn intersections, turns, liberties, groups and captures. Capture Go is available immediately after the capture lesson. Atari, escapes and the mixed check build on the same ideas.
+- **First 9×9 game.** Learn the objective, suicide and ko. In a prepared endgame, decide when to keep playing, what counts as dame, when to pass, and when to resume. Work out the Japanese score before playing a guided game.
+- **Survival and tactics.** Read eye space, connections, cuts, sacrifices, ladders, nets and capturing races. Predict replies and compare alternatives. Seki eyes and shared liberties score no territory under Japanese rules.
+- **Whole-board play.** Practice strategic decisions on 9×9, 13×13 and 19×19. Replay full 9×9 and 13×13 records and jump to commented moves.
+- **Independent practice.** Read candidates, compare priorities and endgame outcomes, and review recent learning games. The 13×13 and 19×19 paths are available after the basic rules. A full 9×9 practice game counts regardless of the result.
 
-Status: implemented.
+The course recommends a starting order. Once the foundations are complete, learners can choose and repeat any stage. Lesson IDs and account completions remain stable.
 
-1. Place a stone
-2. Liberties
-3. Capture
-4. Escape from atari
-5. Connect stones
-6. Surround territory
+Japanese territory scoring uses territory, prisoners and GoStone's 6.5 komi. The score screen recognizes ordinary dame automatically. A local bot can suggest group status and seki markings. The learner reviews the suggestion or resumes play before confirming. The server calculates the score from the move record and confirmed markings.
 
-## Chapter 2 — Life and death
-
-Status: implemented.
-
-1. One eye — useful, but not unconditionally alive
-2. Two true eyes — the basic independent life shape
-3. False eyes — an apparent eye can disappear when a surrounding stone is captured
-4. The vital point — the key point inside an eye space
-5. Make life — play the vital point yourself to create two eyes
-6. Seki — mutual life can exist without either group having two eyes
-
-The chapter deliberately teaches false eyes and seki together with the
-two-eyes rule. This prevents the common but incorrect simplification that every
-living group must always have two eyes.
-
-## Chapter 3 — Capture and fight
-
-Status: implemented.
-
-1. Atari direction — force the opponent toward the edge
-2. Double atari — threaten two groups with one move
-3. Edge capture — the edge removes escape liberties
-4. Ladder — repeated ataris, with a warning about ladder breakers
-5. Ko — immediate recapture is forbidden
-6. Capturing race — count outside liberties before playing
-
-## Chapter 4 — Shape and connection
-
-Planned.
-
-1. Solid connection and cutting points
-2. Diagonal connection
-3. Tiger's mouth
-4. Bamboo joint
-5. Net
-6. Snapback
-
-## Chapter 5 — Playing the whole board
-
-Planned.
-
-1. Corners, sides, then centre
-2. Territory and influence
-3. Extension from a wall
-4. Approach a corner
-5. Reduce or invade
-6. Play the biggest area
-
-## Chapter 6 — Finish and score (Japanese rules)
-
-Planned.
-
-1. Recognise the end of the game
-2. Dame and valuable endgame moves
-3. Pass when no valuable move remains
-4. Agree on dead stones
-5. Count territory and prisoners
-6. Komi and the final result
-
-## Content rules
-
-- One idea and one action per screen; explanations stay below three short sentences.
-- The player to move and the goal must always be explicit.
-- Every target move must be legal and every teaching claim must be covered by a
-  deterministic position test.
-- “Two eyes live” is taught with the necessary distinctions: true eyes, false
-  eyes, capturable surrounding stones, and seki.
-- Ladder lessons must mention ladder breakers; ko lessons must distinguish the
-  immediate recapture from a later legal recapture.
-- Scoring lessons use Japanese territory scoring and player agreement about dead
-  stones, consistent with GoStone's game rulebook.
-
-## Reference curriculum
-
-- [Online Go Server: Learn to Play Go](https://online-go.com/learn-to-play-go/bl1-ladder)
-- [British Go Association: introductory rules](https://www.britgo.org/intro/intro2.html)
-- [British Go Association: real and false eyes worksheet](https://www.britgo.org/files/junior/PuzzleL01S09.pdf)
-- [Nihon Ki-in: how to play Go](https://www.nihonkiin.or.jp/english/howto/howto2.htm)
+- [British Go Association beginner instruction](https://www.britgo.org/organisers/handbook/club4)
+- [Learn to Play Go](https://www.learn-go.net/)
+- [Go Magic beginner guide](https://gomagic.org/beginners-guide/)
+- [Japanese Rules of Go](https://swissgo.org/jap_rules.html)

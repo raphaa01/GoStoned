@@ -1,9 +1,19 @@
 import { applyMove, boardHash, createEmptyBoard } from "@/lib/game/goEngine";
 import { replayJapaneseNormalPlayBoardLegality, type JapanesePersistedMove } from "@/lib/game/japaneseKo";
-import { scoreJapaneseTerritory } from "@/lib/game/japaneseScoring";
+import { countedTerritoryPoints, scoreJapaneseTerritory } from "@/lib/game/japaneseScoring";
 import { GOSTONE_BOT_MODEL } from "@/lib/bot/modelV1";
-import type { BoardSize, Position, Stone } from "@/lib/game/types";
-import { pointKey, territoryPoints } from "./lessonEngine";
+import type { Board, BoardSize, Position, Stone } from "@/lib/game/types";
+import { minimumBotPassPlacements } from "@/lib/bot/browserMovePolicy";
+import { pointKey } from "./lessonEngine";
+
+export function reachedLearnGameEnd(
+  moves: readonly (Position | null)[],
+  size: BoardSize,
+): boolean {
+  return moves.filter((move) => move !== null).length >= minimumBotPassPlacements(size)
+    && moves.some((move, index) => move !== null && index % 2 === 0)
+    && moves.some((move, index) => move !== null && index % 2 === 1);
+}
 
 export function scoreLearnGame(moves: readonly (Position | null)[], deadStones: Position[], neutralRegionSeeds: Position[], size: BoardSize = 9) {
   if (![9, 13, 19].includes(size)) throw new Error("invalid_board_size");
@@ -20,22 +30,28 @@ export function scoreLearnGame(moves: readonly (Position | null)[], deadStones: 
     record.push({ moveNumber: index + 1, color, x: point?.x ?? null, y: point?.y ?? null, isPass: point === null, createdAt: "2000-01-01T00:00:00.000Z", boardHash: boardHash(board) });
   }
   const replay = replayJapaneseNormalPlayBoardLegality(size, record);
-  const score = scoreJapaneseTerritory({ board, prisoners: replay.prisoners, deadStones, agreedNeutralRegionSeeds: neutralRegionSeeds, komi: GOSTONE_BOT_MODEL.komi });
+  const { settledBoard, dame, scoredNeutralSeeds } = learnSettlementPreview(board, deadStones, neutralRegionSeeds);
+  const score = scoreJapaneseTerritory({
+    board, prisoners: replay.prisoners, deadStones, agreedNeutralRegionSeeds: scoredNeutralSeeds, komi: GOSTONE_BOT_MODEL.komi,
+  });
+  const territory = countedTerritoryPoints(board, deadStones, scoredNeutralSeeds);
+  return { score, board: settledBoard, blackTerritory: territory.black, whiteTerritory: territory.white, dame };
+}
+
+/** Normal dame already score zero. A seed is only needed to exclude an otherwise enclosed region. */
+export function learnSettlementPreview(
+  board: Board,
+  deadStones: Position[],
+  neutralRegionSeeds: Position[] = [],
+) {
+  const territory = countedTerritoryPoints(board, deadStones);
   const settledBoard = board.map((row) => [...row]);
   deadStones.forEach(({ x, y }) => { settledBoard[y][x] = null; });
-  const excluded = new Set<string>();
-  // Neutral region seeds exclude the whole connected empty region, not one point.
-  for (const seed of neutralRegionSeeds) {
-    const pending = [seed];
-    while (pending.length) {
-      const point = pending.pop()!;
-      const key = pointKey(point);
-      if (excluded.has(key) || settledBoard[point.y]?.[point.x] !== null) continue;
-      excluded.add(key);
-      for (const [x, y] of [[point.x - 1, point.y], [point.x + 1, point.y], [point.x, point.y - 1], [point.x, point.y + 1]]) {
-        if (x >= 0 && y >= 0 && x < size && y < size) pending.push({ x, y });
-      }
-    }
-  }
-  return { score, board: settledBoard, blackTerritory: territoryPoints(settledBoard, "black").filter((p) => !excluded.has(pointKey(p))), whiteTerritory: territoryPoints(settledBoard, "white").filter((p) => !excluded.has(pointKey(p))) };
+  const owned = new Set([...territory.black, ...territory.white].map(pointKey));
+  const dame = settledBoard.flatMap((row, y) => row.flatMap((stone, x) => (
+    stone === null && !owned.has(pointKey({ x, y })) ? [{ x, y }] : []
+  )));
+  const dameKeys = new Set(dame.map(pointKey));
+  const scoredNeutralSeeds = neutralRegionSeeds.filter((point) => !dameKeys.has(pointKey(point)));
+  return { settledBoard, dame, scoredNeutralSeeds };
 }

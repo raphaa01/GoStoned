@@ -1,7 +1,7 @@
 import type { LessonStep } from "./curriculum";
 import type { Position } from "@/lib/game/types";
-import { b, w, p, t, task, mark, info, sequence } from "./laterLessonTools";
-import { territoryPoints, type LearnStone, boardFromStones } from "./lessonEngine";
+import { b, w, p, t, task, sequence } from "./laterLessonTools";
+import type { LearnStone } from "./lessonEngine";
 
 export const SAFE_GROUP = [b(0, 1), b(1, 1), b(2, 1), b(3, 1), b(4, 1), b(0, 2), b(2, 2), b(4, 2), b(0, 3), b(1, 3), b(2, 3), b(3, 3), b(4, 3)];
 export function corners(size: number) { return [p(2,2),p(3,3),p(2,3),p(3,2)].flatMap(({x,y})=>[p(x,y),p(size-1-x,y),p(x,size-1-y),p(size-1-x,size-1-y)]); }
@@ -27,6 +27,12 @@ export function approach(size: number) { return task("approach", size, [w(3, 3)]
   t("Der Annäherungszug lässt Weiß die Ecke nicht ungestört ausbauen. Beide gezeigten Richtungen sind hier spielbar.", "The approach prevents White from developing the corner undisturbed. Both shown directions are playable here."),
   t("Direkt neben Weiß beginnst du einen engen Kampf. Nähere dich mit etwas Abstand auf der dritten Linie.", "Playing immediately next to White starts a cramped fight. Approach with some space on the third line.")); }
 export function framework(size: number): LearnStone[] { return [w(size - 4, 3), w(size - 4, size - 4), w(size - 7, 3), w(size - 7, size - 4), b(2, 3)]; }
+export function frameworkInterior(size: number): Position[] {
+  return Array.from({ length: size - 8 }, (_, row) => [
+    p(size - 6, row + 4), p(size - 5, row + 4),
+  ]).flat();
+}
+
 export function reduction(size: number) { return task("reduce", size, framework(size), "black", [p(size - 8, 5), p(size - 8, 6)],
   t("Die weißen Steine rahmen rechts möglichen Raum ein. Spiele von deiner schwarzen Seite an den offenen Rand dieses Rahmens.", "White frames potential space on the right. Play from your black side at the open edge of that framework."),
   t("Schwarz begrenzt den weißen Raum von außen, ohne tief hineinzugehen. Das heißt Reduction oder Verkleinerung.", "Black limits White's space from outside without going deep inside. This is a reduction."),
@@ -57,29 +63,4 @@ export function settledTeachingBoard(size: number): LearnStone[] {
     if (x === half - 1 || x % 2 === 1 || (y >= 2 && y % 2 === 0)) stones.push(b(x,y),w(size-1-x,size-1-y));
   }
   return stones;
-}
-
-/** An authored, symmetric teaching record, not a bot or an engine-best-game claim. */
-export function commentedGame(size: 9 | 13): LessonStep[] {
-  const half = (size - 1) / 2;
-  const black: Position[] = [];
-  for (let y = 0; y < size; y++) for (let x = 0; x < half; x++) if (x % 2 === 1 || (y >= 2 && y % 2 === 0)) black.push(p(x, y));
-  const preferred = [p(3, 3), p(3, 5), p(1, 3), p(1, 2), p(3, 2)];
-  const moves = [...preferred, ...black.filter((point) => !preferred.some((first) => first.x === point.x && first.y === point.y))];
-  const turns = moves.map((move, index) => ({ move, replies: [p(size - 1 - move.x, size - 1 - move.y)] as (Position | null)[],
-    body: [t("Diese Beispielpartie beginnt leer. Setze Schwarz am 4-4-Punkt oben links; Weiß besetzt die gegenüberliegende Ecke.", "This example game starts empty. Play Black at the upper-left 4-4 point; White takes the opposite corner."),
-      t("Erweitere Schwarz auf derselben Seitenlinie zwei Punkte nach unten. Weiß erweitert gegenüber.", "Extend Black two points down the same side line. White extends on the opposite side."),
-      t("Schwarz beansprucht links mehr Raum. Spiele auf derselben Höhe wie der erste Stein, näher am linken Rand.", "Black claims more space on the left. Play level with the first stone, closer to the left edge."),
-      t("Verbinde den neu gesetzten Seitenstein nach oben. Getrennte Gruppen brauchen getrennte Verteidigung.", "Connect the new side stone upward. Separate groups need separate defense."),
-      t("Schließe die Lücke über dem ersten Eckstein. Danach siehst du, wie beide Seiten Augen und Grenzen fertigstellen.", "Close the gap above the first corner stone. Then see both sides finish eyes and boundaries.")][Math.min(index, 4)],
-    success: t("Die Stellung bleibt aus derselben Partie erhalten. Weiß hat geantwortet.", "The position is retained from the same game. White has replied.") }));
-  const decisions = turns.slice(0, 5);
-  decisions[4] = { ...decisions[4], replies: [...decisions[4].replies, ...turns.slice(5).flatMap((turn) => [turn.move, ...turn.replies]), null, null] };
-  const steps = sequence(`record-${size}`, size, [], "black", decisions);
-  const terminal = [...moves.map(({x,y})=>b(x,y)), ...moves.map(({x,y})=>w(size-1-x,size-1-y))];
-  return [...steps.map((step, index) => ({ ...step, emphasis: step.targets,
-    success: index === 4 ? t("Beide Seiten haben ihre Grenzen geschlossen und zweimal gepasst. Der mittlere Streifen berührt beide Farben und ist neutral.", "Both sides closed their boundaries and passed twice. The central strip touches both colors and is neutral.") : step.success })),
-    { ...mark("count-black", size, terminal, territoryPoints(boardFromStones(size, terminal), "black"), t("Tippe einen leeren Punkt in einem schwarzen Gebiet an.", "Tap an empty point inside Black's territory."), t("Gezählt werden leere Gebietspunkte und Gefangene. Weiß bekommt zusätzlich 6,5 Komi; in dieser symmetrischen Partie gewinnt Weiß dadurch.", "Count empty territory points and prisoners. White gets an additional 6.5 komi; it wins this symmetric game by that amount.")), selectionCount: 1 },
-    info("record-purpose", size, terminal, t("Diese vereinfachte Beispielpartie zeigt den Ablauf bis zur Wertung, keine ideale Strategie. In echten Partien kann der Gegner offene Räume angreifen oder besetzen.", "This simplified example shows the flow through scoring, not ideal strategy. In real games, the opponent can attack or occupy open spaces.")),
-  ];
 }
