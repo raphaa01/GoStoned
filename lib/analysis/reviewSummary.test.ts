@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reviewPlayerSummary } from "./reviewSummary";
+import { isKeyReviewMove, nextReviewMove, reviewPlayerSummary } from "./reviewSummary";
 import type { MoveAnalysis } from "./types";
 
 function move(overrides: Partial<MoveAnalysis> = {}): MoveAnalysis {
@@ -30,4 +30,24 @@ test("missing evaluations do not invent accuracy or classifications and previews
   assert.equal(reviewPlayerSummary([move({ provisional: true })], "black").preliminary, true);
   assert.equal(reviewPlayerSummary([], "white").accuracy, null);
   assert.equal(reviewPlayerSummary([move({ scoreLoss: NaN })], "black").evaluatedMoves, 0);
+});
+
+test("guided review stops at key moves, limits quiet stretches and ends at the available frontier", () => {
+  const moves = Array.from({ length: 30 }, (_, i) => move({ moveNumber: i + 1, classification: "good" }));
+  moves[4] = move({ moveNumber: 5, classification: "blunder", provisional: true });
+  moves[6] = move({ moveNumber: 7, classification: "mistake" });
+  moves[21] = move({ moveNumber: 22, classification: "brilliant" });
+  assert.equal(nextReviewMove(moves, 1), 7);
+  assert.equal(nextReviewMove(moves, 7), 15);
+  assert.equal(nextReviewMove(moves, 15), 22);
+  assert.equal(nextReviewMove(moves.slice(0, 24), 22), 24);
+  assert.equal(nextReviewMove(moves, 30), 30);
+  assert.equal(isKeyReviewMove(move({ classification: "great" })), false);
+  assert.equal(isKeyReviewMove(move({ alternatives: [
+    { move: "C3", scoreLead: 1, winrate: .5, visits: 40, pv: [] },
+    { move: "C4", scoreLead: -2, winrate: .4, visits: 15, pv: [] },
+  ] })), true);
+  assert.equal(isKeyReviewMove(move({ provisional: true, classification: "inaccuracy", scoreLoss: 8, alternatives: [
+    { move: "D3", scoreLead: 0, winrate: .6, visits: 12, pv: [] },
+  ] })), true);
 });

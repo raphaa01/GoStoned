@@ -142,3 +142,19 @@ export function meaningfulMoveComment(move: MoveAnalysis, boardBefore: Board, si
   }
   return null;
 }
+
+export function reviewMoveComment(move: MoveAnalysis, boardBefore: Board, size: BoardSize, locale: Locale) {
+  const generated = move.coachComments?.[locale];
+  if (!move.provisional && typeof generated === "string") {
+    const text = generated.replace(/\s+/g, " ").trim();
+    if (text && text.length <= 160) return { text, generated: true };
+  }
+  const played = meaningfulMoveComment(move, boardBefore, size, locale);
+  if (played) return { text: played, generated: false };
+  const bestMove = move.bestMove;
+  const text = !move.provisional && bestMove && bestMove !== move.playedMove
+    && (move.classification === "mistake" || move.classification === "blunder")
+    ? meaningfulMoveComment({ ...move, playedMove: bestMove }, boardBefore, size, locale)
+    : null;
+  return text ? { text, generated: false } : null;
+}

@@ -1,17 +1,18 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, ChevronsLeft, ChevronsRight, LoaderCircle, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LoaderCircle, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { LearnTeacher } from "@/components/learn/LearnTeacher";
 import { ApiRequestError, readApi } from "@/lib/client/api";
 import { assertResponseActor } from "@/lib/client/identityAuthority";
 import { localizedApiError } from "@/lib/i18n/dictionary";
 import { getMobileAnalysisCopy } from "@/lib/i18n/mobileAnalysis";
 import { getReviewExperienceCopy } from "@/lib/i18n/reviewExperience";
-import { reviewPlayerSummary, REVIEW_CLASSIFICATIONS } from "@/lib/analysis/reviewSummary";
+import { isKeyReviewMove, nextReviewMove, reviewPlayerSummary, REVIEW_CLASSIFICATIONS } from "@/lib/analysis/reviewSummary";
 import { EXPECTED_PLAYER_HEADER } from "@/lib/auth/playerBinding";
 import type { AnalysisJobView } from "@/lib/analysis/types";
 import {
@@ -22,7 +23,7 @@ import {
   fixedColorScoreLead,
   fixedColorWinrates,
   formatWinrate,
-  meaningfulMoveComment,
+  reviewMoveComment,
 } from "@/lib/analysis/presentation";
 import { replayMoves } from "@/lib/game/goEngine";
 import type { GameState } from "@/lib/game/types";
@@ -278,7 +279,11 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
     winrateAfter: result.moves[0].winrateBefore, scoreLeadAfter: result.moves[0].scoreLeadBefore } : null);
   const winrates = evaluation ? fixedColorWinrates(evaluation) : null;
   const scoreLead = evaluation ? fixedColorScoreLead(evaluation) : null;
-  const comment = current && boardBefore ? meaningfulMoveComment(current, boardBefore, game?.boardSize ?? 19, locale) : null;
+  const comment = current && boardBefore && game ? reviewMoveComment(current, boardBefore, game.boardSize, locale) : null;
+  const coachTone = current?.classification === "mistake" || current?.classification === "blunder" ? "correction"
+    : current?.classification === "brilliant" ? "success" : "neutral";
+  const atLastAvailableMove = selectedMove >= availableMoves;
+  const waitingForMoves = atLastAvailableMove && analysis?.status === "running" && availableMoves < (game?.moveCount ?? 0);
   const summaries = useMemo(() => result ? {
     black: reviewPlayerSummary(result.moves, "black"), white: reviewPlayerSummary(result.moves, "white"),
   } : null, [result]);
@@ -397,7 +402,6 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
       ) : result && boardBefore && winrates && scoreLead ? (
         showSummary && summaries ? (
           <div className={styles.summaryPage} data-review-summary>
-            {error ? <p role="alert">{error}</p> : null}
             <div className={styles.summaryPlayers}>
               {(["black", "white"] as const).map((color) => (
                 <article key={color}>
@@ -420,7 +424,7 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
                 </div>
               ))}
             </section>
-            <p className={styles.summaryNote}>{game.result}{preliminary ? ` · ${experienceCopy.partial
+            <p className={styles.summaryNote} role={error ? "alert" : undefined}>{error ?? game.result}{preliminary ? ` · ${experienceCopy.partial
               .replace("{done}", String(result.moves.length)).replace("{total}", String(game.moveCount))}` : ""}</p>
             <div className={styles.summaryActions}>
               <button onClick={() => setShowSummary(false)} type="button">{experienceCopy.returnToAnalysis}</button>
@@ -436,10 +440,6 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
           </div>
         ) : (
           <div className={styles.reviewMain} data-review-player>
-            {error ? <div className={styles.reviewStatus}>
-              <p role="alert">{error}</p>
-              <button className="button button--secondary" onClick={() => void load("POST")} type="button">{copy.retry}</button>
-            </div> : null}
             <section className={styles.evaluation} aria-label={copy.winChance}>
               <div className={styles.evaluationLabels}>
                 <span><i aria-hidden="true" className={`${styles.metricStone} ${styles.blackMetricStone}`} />{dictionary.game.black} <strong>{formatWinrate(winrates.black)}</strong></span>
@@ -449,31 +449,48 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
               <div aria-hidden="true" className={styles.winrateBar}><span style={{ width: `${winrates.black * 100}%` }} /></div>
             </section>
             <section className={styles.moveAssessment} aria-live="polite">
-              <div>
-                <span className={current?.classification ? styles[current.classification] : undefined}>{current?.classification
-                  ? copy.classifications[current.classification] : current ? progressiveCopy.preview : experienceCopy.initial}</span>
-                <strong>{current ? `${current.moveNumber}. ${current.playedMove}` : ""}</strong>
-                {current?.provisional ? <small>{experienceCopy.preliminary}</small> : null}
-                {current?.bestMove && current.bestMove !== current.playedMove
-                  ? <small>{progressiveCopy.bestMove}: {current.bestMove}</small> : null}
-              </div>
-              {comment ? <p>{comment}</p> : null}
+              <LearnTeacher tone={coachTone}>
+                <div className={styles.assessmentHeading}>
+                  <span className={current?.classification ? styles[current.classification] : undefined}>{current?.classification
+                    ? copy.classifications[current.classification] : current ? progressiveCopy.preview : experienceCopy.initial}</span>
+                  {current ? <strong>{current.moveNumber}. {current.playedMove}</strong> : null}
+                </div>
+                {current && (current.provisional || (current.bestMove && current.bestMove !== current.playedMove)) ? (
+                  <div className={styles.assessmentDetails}>
+                    {current.provisional ? <small>{experienceCopy.preliminary}</small> : null}
+                    {current.bestMove && current.bestMove !== current.playedMove
+                      ? <small>{progressiveCopy.bestMove}: {current.bestMove}</small> : null}
+                  </div>
+                ) : null}
+                {error ? (
+                  <p role="alert">{error} <button className={styles.retryInline} disabled={requesting} onClick={() => void load("POST")} type="button">{copy.retry}</button></p>
+                ) : comment ? (
+                  <p><b>{comment.generated ? experienceCopy.coach : experienceCopy.gameComment}</b> {comment.text}</p>
+                ) : null}
+              </LearnTeacher>
             </section>
             <section className={styles.boardPanel}>
               <AnalysisBoard board={board} bestMove={current?.bestMove ?? undefined} bestMoveLabel={progressiveCopy.bestMove} label={copy.boardLabel.replaceAll("{size}", String(game.boardSize))} playedMove={current?.playedMove} size={game.boardSize} />
             </section>
-            <nav aria-label={copy.movesLabel} className={styles.moveStrip} ref={timelineRef}>
-              {result.moves.map((move) => (
-                <button aria-current={move.moveNumber === selectedMove ? "step" : undefined} key={move.moveNumber} onClick={() => setSelectedMove(move.moveNumber)} type="button">
-                  <small>{move.moveNumber}.</small><i aria-hidden="true" className={`${styles.metricStone} ${move.color === "black" ? styles.blackMetricStone : styles.whiteMetricStone}`} /><strong>{move.playedMove}</strong>
-                </button>
-              ))}
-            </nav>
+            <div className={styles.moveTimeline}>
+              <button aria-label={copy.previous} disabled={selectedMove <= 0} onClick={() => setSelectedMove(move => Math.max(0, move - 1))} type="button"><ChevronLeft size={20} /></button>
+              <nav aria-label={copy.movesLabel} className={styles.moveStrip} ref={timelineRef}>
+                {result.moves.map((move) => (
+                  <button aria-current={move.moveNumber === selectedMove ? "step" : undefined}
+                    data-key-move={isKeyReviewMove(move) || undefined}
+                    key={move.moveNumber} onClick={() => setSelectedMove(move.moveNumber)} type="button">
+                    <small>{move.moveNumber}.</small><i aria-hidden="true" className={`${styles.metricStone} ${move.color === "black" ? styles.blackMetricStone : styles.whiteMetricStone}`} /><strong>{move.playedMove}</strong>
+                  </button>
+                ))}
+              </nav>
+              <button aria-label={copy.next} disabled={atLastAvailableMove} onClick={() => setSelectedMove(move => Math.min(availableMoves, move + 1))} type="button"><ChevronRight size={20} /></button>
+            </div>
             <div className={styles.moveControls}>
               <button aria-label={experienceCopy.first} className={styles.jumpMove} disabled={selectedMove <= 0} onClick={() => setSelectedMove(0)} type="button"><ChevronsLeft size={19} /></button>
-              <button aria-label={copy.previous} disabled={selectedMove <= 0} onClick={() => setSelectedMove((move) => Math.max(0, move - 1))} type="button"><ArrowLeft size={18} /><span>{experienceCopy.previous}</span></button>
-              <button className={styles.nextMove} onClick={() => selectedMove >= result.moves.length ? setShowSummary(true) : setSelectedMove((move) => move + 1)} type="button">
-                <span>{selectedMove >= result.moves.length ? experienceCopy.done : experienceCopy.next}</span><ArrowRight size={18} />
+              <button className={styles.nextMove} disabled={waitingForMoves}
+                onClick={() => atLastAvailableMove ? setShowSummary(true) : setSelectedMove(move => nextReviewMove(result.moves, move))} type="button">
+                <span>{waitingForMoves ? experienceCopy.nextMovesPending : atLastAvailableMove ? experienceCopy.summary : experienceCopy.nextKeyMove}</span>
+                {!waitingForMoves ? <ArrowRight size={18} /> : null}
               </button>
               <button aria-label={experienceCopy.last} className={styles.jumpMove} disabled={selectedMove >= result.moves.length} onClick={() => setSelectedMove(result.moves.length)} type="button"><ChevronsRight size={19} /></button>
             </div>

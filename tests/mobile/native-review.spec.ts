@@ -161,7 +161,7 @@ test("an incomplete review can be rerun from its summary", async ({ page }) => {
   await nativeReview(page, "android", "missing-turn");
   await page.goto(`/de/review/${GAME_ID}`);
   await expect(page.locator("[data-review-player] nav button")).toHaveCount(1);
-  await page.locator("[data-review-player]").getByRole("button", { name: "Fertig", exact: true }).click();
+  await page.locator("[data-review-player]").getByRole("button", { name: "Partieübersicht", exact: true }).click();
   await page.locator("[data-review-summary]").getByRole("button", { name: "Erneut versuchen", exact: true }).click();
   await expect(page.locator("[data-review-player] nav button")).toHaveCount(2);
 });

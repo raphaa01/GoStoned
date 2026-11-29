@@ -88,6 +88,16 @@
   inset-block-start: var(--web-header-height);
 }
 
+@media (max-height: 500px) {
+  .web-site:has(.review-workspace :is([data-review-player], [data-review-summary])) > .web-navigation {
+    display: none;
+  }
+  .web-site .review-workspace:has(:is([data-review-player], [data-review-summary])) {
+    height: 100dvh;
+    inset-block-start: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .web-navigation .nav-link::after { transition: none; }
 }

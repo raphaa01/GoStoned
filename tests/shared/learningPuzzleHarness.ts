@@ -10,8 +10,9 @@ export function registerLearningPuzzleTests(mobile: boolean) {
   // with a real PostgreSQL session; a client API mock cannot authorize it.
   if (mobile) test("learning opens at current progress and exposes every later locked stage", async ({page}) => {
     await installHarness(page);
-    const completed=LEARN_LESSONS.slice(0,13).map((lesson)=>lesson.id);
-    const current=LEARN_LESSONS[13];
+    const currentIndex = LEARN_LESSONS.findIndex((lesson) => lesson.id === "s2-ending");
+    const completed = LEARN_LESSONS.slice(0, currentIndex).map((lesson) => lesson.id);
+    const current = LEARN_LESSONS[currentIndex];
     const progress={...emptyLearnProgress(),completedLessonIds:completed,currentLessonId:current.id,updatedAt:new Date().toISOString()};
     await page.route("**/api/learn/progress",async(route)=>route.fulfill({json:{ok:true,progress}}));
     await page.goto("/de/learn");
