@@ -1058,7 +1058,13 @@ async function expectKeyboardSkipLink(
   options: { enterMain?: boolean } = {},
 ) {
   await page.evaluate(() => {
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    // Start at the document before tabbing. Blurring a control preserves
+    // Chromium's tab starting point after a client-side navigation.
+    const body = document.body;
+    const addTabIndex = !body.hasAttribute("tabindex");
+    if (addTabIndex) body.tabIndex = -1;
+    body.focus();
+    if (addTabIndex) body.removeAttribute("tabindex");
   });
   await page.keyboard.press("Tab");
   const skipLink = page.getByRole("link", { name: accessibleName });
@@ -1612,9 +1618,8 @@ for (const locale of ["en", "de"] as const) {
     await expect(modalButtons.last()).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(modalButtons.first()).toBeFocused();
-    await expect(page.locator(".focused-game-shell")).toHaveAttribute("aria-hidden", "true");
-    expect(await page.locator(".focused-game-shell").evaluate((element) =>
-      (element as HTMLElement).inert,
+    await expect.poll(() => page.locator(".focused-game-shell").evaluate(element =>
+      Boolean(element.closest('[inert][aria-hidden="true"]')),
     )).toBe(true);
     await page.keyboard.press("Escape");
     await expect(confirmation).toBeHidden();
