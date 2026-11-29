@@ -55,8 +55,9 @@ async function reviewHarness(page: Page, options: { missing?: boolean; quota?: b
 
 async function fitsViewport(page: Page) {
   const workspace = page.locator(".review-workspace");
-  expect(await workspace.evaluate(element => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
   const viewport = page.viewportSize()!;
+  const heights = await workspace.evaluate(element => ({ scroll: element.scrollHeight, client: element.clientHeight }));
+  expect(heights.scroll, `Review height at ${viewport.width}×${viewport.height}`).toBeLessThanOrEqual(heights.client + 1);
   for (const selector of ["header", "main", "main > div:last-child", "svg[role=img]"]) {
     const target = workspace.locator(selector);
     if (!await target.count()) continue;
@@ -159,7 +160,14 @@ export function registerReviewTests(authenticatedServer = false) {
     await expect(player.locator("section").first()).toContainText("Weiß 1%");
     await expect(player.locator('circle[class*="playedMarker"]')).toHaveCount(1);
     await expect(player.locator('circle[class*="bestMarker"]')).toHaveCount(1);
-    await player.getByRole("button", { name: "Nächste", exact: true }).click();
+    await player.getByRole("button", { name: "Nächster Schlüsselzug", exact: true }).click();
+    await expect(timeline.locator('[aria-current="step"]')).toContainText("2.");
+    await player.getByRole("button", { name: "Nächster Schlüsselzug", exact: true }).click();
+    await expect(timeline.locator('[aria-current="step"]')).toContainText("10.");
+    await timeline.getByRole("button").nth(1).click();
+    await player.getByRole("button", { name: "Nächster Zug", exact: true }).click();
+    await expect(timeline.locator('[aria-current="step"]')).toContainText("3.");
+    await page.keyboard.press("ArrowLeft");
     await expect(timeline.locator('[aria-current="step"]')).toContainText("2.");
     await expect(player.locator("section").first()).toContainText("Schwarz 99%");
     await player.getByRole("button", { name: "Vorheriger Zug", exact: true }).click();
@@ -167,8 +175,8 @@ export function registerReviewTests(authenticatedServer = false) {
     await player.getByRole("button", { name: "Zum Anfang", exact: true }).click();
     await expect(player).toContainText("Startposition");
     await expect(player.locator('circle[class*="playedMarker"]')).toHaveCount(0);
-    await player.getByRole("button", { name: "Nächste", exact: true }).click();
-    for (const viewport of [page.viewportSize()!, { width: 320, height: 568 }, { width: 844, height: 390 }]) {
+    await player.getByRole("button", { name: "Nächster Zug", exact: true }).click();
+    for (const viewport of [page.viewportSize()!, { width: 320, height: 568 }, { width: 568, height: 320 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(viewport);
       await fitsViewport(page);
     }
@@ -176,7 +184,7 @@ export function registerReviewTests(authenticatedServer = false) {
     await page.screenshot({ path: `.cache/review-${info.project.name}.png`, animations: "disabled" });
     await player.getByRole("button", { name: "Zum Ende", exact: true }).click();
     await expect(timeline.locator('[aria-current="step"]')).toContainText("60.");
-    await player.getByRole("button", { name: "Fertig", exact: true }).click();
+    await player.getByRole("button", { name: "Partieübersicht", exact: true }).click();
     const summary = page.locator("[data-review-summary]");
     await expect(summary).toContainText("Skin Player");
     await expect(summary).toContainText("Friend");
@@ -184,7 +192,7 @@ export function registerReviewTests(authenticatedServer = false) {
     await expect(summary.getByText("Genauigkeit", { exact: true })).toHaveCount(2);
     await expect(summary.locator('article').first()).toContainText("100.0");
     await expect(summary.locator('[class*="brilliant"]')).toHaveText("1Brillant0");
-    for (const viewport of [page.viewportSize()!, { width: 320, height: 568 }, { width: 844, height: 390 }]) {
+    for (const viewport of [page.viewportSize()!, { width: 320, height: 568 }, { width: 568, height: 320 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(viewport);
       await fitsViewport(page);
     }
@@ -198,7 +206,7 @@ export function registerReviewTests(authenticatedServer = false) {
     });
     await fitsViewport(page);
     await page.screenshot({ path: `.cache/review-dark-${info.project.name}.png`, animations: "disabled" });
-    await player.getByRole("button", { name: "Fertig", exact: true }).click();
+    await player.getByRole("button", { name: "Partieübersicht", exact: true }).click();
     await fitsViewport(page);
     await page.screenshot({ path: `.cache/review-summary-dark-${info.project.name}.png`, animations: "disabled" });
     await summary.getByRole("button", { name: "Fertig", exact: true }).click();
@@ -215,33 +223,39 @@ export function registerReviewTests(authenticatedServer = false) {
     const { fixture, result, game } = await reviewHarness(page);
     Object.assign(game, { boardSize: 9, moveCount: 48, moves: captureIncidentMoves,
       board: replayMoves(9, captureIncidentMoves) });
+    const generated = "Der Zug verbindet getrennte Gruppen und rettet die angegriffenen Steine am Rand des Bretts. Dadurch hat die Gruppe mehrere Freiheiten und bleibt verbunden.";
     fixture.job.result = { ...result, boardSize: 9, moves: captureIncidentMoves.map((move, index) => ({
       ...result.moves[index], playedMove: toGtpCoordinate(9, move), bestMove: toGtpCoordinate(9, move),
+      ...(index === 37 ? { coachComments: { de: generated } } : {}),
     })) };
     await page.goto(`/de/review/${GAME_ID}`);
     const player = page.locator("[data-review-player]");
     const board = player.locator("svg[role=img]");
     const assessment = player.locator('section[aria-live="polite"]');
+    const evaluation = player.locator("section").first();
     await expect(board).toBeVisible();
     await player.getByRole("button", { name: "Zum Anfang", exact: true }).click();
-    for (const viewport of [page.viewportSize()!, { width: 320, height: 568 }, { width: 844, height: 390 }]) {
+    for (const viewport of [page.viewportSize()!, { width: 320, height: 568 }, { width: 568, height: 320 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(viewport);
       await expect(assessment.locator("p")).toHaveCount(0);
       const initial = await board.boundingBox();
       await player.getByRole("navigation").getByRole("button").nth(37).click();
-      await expect(assessment.locator("p")).toHaveText("C9 schlägt einen Stein.");
+      await expect(assessment.locator("p")).toHaveText(`Coach ${generated}`);
       expect(await board.boundingBox()).toEqual(initial);
-      await assessment.locator("p").evaluate(element => {
-        element.textContent = "Dieser Zug verbindet getrennte Gruppen und rettet die angegriffenen Steine am Rand des Bretts.";
-      });
-      expect(await board.boundingBox()).toEqual(initial);
+      expect(await assessment.evaluate(element => {
+        const comment = element.querySelector("p")!;
+        return comment.scrollHeight <= comment.clientHeight + 1
+          && comment.getBoundingClientRect().bottom <= element.getBoundingClientRect().bottom;
+      })).toBe(true);
+      expect((await evaluation.boundingBox())!.y + (await evaluation.boundingBox())!.height)
+        .toBeLessThanOrEqual((await assessment.boundingBox())!.y);
       await player.getByRole("button", { name: "Zum Anfang", exact: true }).click();
       expect(await board.boundingBox()).toEqual(initial);
       await fitsViewport(page);
     }
   });
 
-  test("a ten-move preview remains navigable while later results arrive, with a preliminary summary", async ({ page }) => {
+  test("a ten-move preview remains navigable and waits for later moves before opening the summary", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     const { fixture, result } = await reviewHarness(page);
@@ -252,14 +266,13 @@ export function registerReviewTests(authenticatedServer = false) {
     const player = page.locator("[data-review-player]");
     await expect(player.getByRole("navigation").getByRole("button")).toHaveCount(10);
     await player.getByRole("button", { name: "Zum Ende", exact: true }).click();
-    await player.getByRole("button", { name: "Fertig", exact: true }).click();
-    await expect(page.locator("[data-review-summary]")).toContainText("Vorläufig · 10 von 60 Zügen");
+    await expect(player.getByRole("button", { name: "Weitere Züge werden analysiert…" })).toBeDisabled();
+    await expect(page.locator("[data-review-summary]")).toHaveCount(0);
     fixture.job = { ...fixture.job, status: "completed", result, completedAt: new Date().toISOString() };
-    await page.getByRole("button", { name: "Zur Analyse", exact: true }).click();
     await expect(player.getByRole("navigation").getByRole("button")).toHaveCount(60);
     await expect(player.locator('[aria-current="step"]')).toContainText("10.");
     await player.getByRole("button", { name: "Zum Ende", exact: true }).click();
-    await player.getByRole("button", { name: "Fertig", exact: true }).click();
+    await player.getByRole("button", { name: "Partieübersicht", exact: true }).click();
     await expect(page.locator("[data-review-summary]")).not.toContainText("Vorläufig");
     expect(errors).toEqual([]);
   });

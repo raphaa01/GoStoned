@@ -1,5 +1,5 @@
 import type { BoardSize, Stone } from "@/lib/game/types";
-import type { LocalizedText } from "@/lib/i18n/config";
+import type { Locale, LocalizedText } from "@/lib/i18n/config";
 
 export const ANALYSIS_ENGINE_CONTRACT_VERSION = 1 as const;
 
@@ -82,6 +82,8 @@ export type MoveAnalysis = {
   bestMove: string | null;
   alternatives: AnalysisAlternative[];
   explanation: LocalizedText;
+  /** Optional short, grounded model output in the language it was generated in. */
+  coachComments?: Partial<Record<Locale, string>>;
 };
 
 export type GameAnalysisResult = {

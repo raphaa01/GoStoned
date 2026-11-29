@@ -9,6 +9,7 @@ import {
   moveExplanation,
   meaningfulMoveComment,
   normalizeWinrate,
+  reviewMoveComment,
 } from "./presentation";
 
 function move(overrides: Partial<MoveAnalysis> = {}): MoveAnalysis {
@@ -89,4 +90,15 @@ test("alternating mover perspectives keep the same fixed black win chance and sc
   const white = move({ color: "white", winrateAfter: 0.01, scoreLeadAfter: -20 });
   assert.ok(Math.abs(fixedColorWinrates(black).black - fixedColorWinrates(white).black) < 1e-12);
   assert.deepEqual(fixedColorScoreLead(black), fixedColorScoreLead(white));
+});
+
+test("short model comments use the selected language and fall back on visible board facts", () => {
+  const board = createEmptyBoard(9);
+  board[1][1] = "white";
+  board[0][1] = board[1][0] = board[1][2] = "black";
+  const played = move({ playedMove: "B7", coachComments: { de: "  Der Zug nimmt Weiß\n die letzte Freiheit.  " } });
+  assert.deepEqual(reviewMoveComment(played, board, 9, "de"), { text: "Der Zug nimmt Weiß die letzte Freiheit.", generated: true });
+  assert.deepEqual(reviewMoveComment(played, board, 9, "en"), { text: "B7 captures one stone.", generated: false });
+  assert.deepEqual(reviewMoveComment({ ...played, provisional: true }, board, 9, "de"), { text: "B7 schlägt einen Stein.", generated: false });
+  assert.deepEqual(reviewMoveComment({ ...played, coachComments: { de: "a".repeat(161) } }, board, 9, "de"), { text: "B7 schlägt einen Stein.", generated: false });
 });
