@@ -144,6 +144,44 @@ export function registerReviewTests(authenticatedServer = false) {
     await timeline.nth(47).click();
     await expect(player.locator('[data-review-stone]')).toHaveCount(45);
   });
+  test("key-move playback shows every intervening position and manual navigation interrupts it", async ({ page }) => {
+    const { result } = await reviewHarness(page);
+    result.moves[6].classification = "mistake";
+    const clockStart = new Date("2026-11-29T10:00:00Z");
+    await page.clock.install({ time: clockStart });
+    await page.goto(`/de/review/${GAME_ID}`);
+    const player = page.locator("[data-review-player]");
+    const timeline = player.getByRole("navigation");
+    await expect(player).toBeVisible();
+    await page.clock.pauseAt(new Date(clockStart.getTime() + 60_000));
+    const keyMove = player.getByRole("button", { name: "Nächster Schlüsselzug", exact: true });
+    const activeMove = timeline.locator('[aria-current="step"]');
+    const stones = player.locator("[data-review-stone]");
+
+    await timeline.getByRole("button").nth(1).click();
+    await keyMove.click();
+    await expect(activeMove).toContainText("3.");
+    await expect(stones).toHaveCount(3);
+    for (let move = 4; move <= 7; move++) {
+      await page.clock.runFor(160);
+      await expect(activeMove).toContainText(`${move}.`);
+      await expect(stones).toHaveCount(move);
+    }
+    await page.clock.runFor(2_000);
+    await expect(activeMove).toContainText("7.");
+
+    await keyMove.click();
+    await expect(stones).toHaveCount(8);
+    await player.getByRole("button", { name: "Wiedergabe pausieren" }).click();
+    await page.clock.runFor(2_000);
+    await expect(stones).toHaveCount(8);
+    await keyMove.click();
+    await expect(stones).toHaveCount(9);
+    await page.keyboard.press("ArrowLeft");
+    await page.clock.runFor(2_000);
+    await expect(activeMove).toContainText("8.");
+    await expect(stones).toHaveCount(8);
+  });
   test("minimal review fits phones, landscape and desktop; summary and back return to the previous screen", async ({ page }, info) => {
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));

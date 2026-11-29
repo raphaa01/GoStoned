@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LoaderCircle, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LoaderCircle, Pause, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -40,6 +40,7 @@ import styles from "./review.module.css";
 
 type ResponseBody = { actor: string; game: GameState; analysis: AnalysisJobView | null };
 type PriceVoteResponse = { actor: string; monthlyPriceEur: AnalysisPriceOption | null };
+const REVIEW_MOVE_INTERVAL_MS = 160;
 
 function reviewSessionRejected(error: unknown): boolean {
   return error instanceof ApiRequestError && (error.status === 401 || error.code === "identity_changed");
@@ -63,7 +64,11 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
   const [showSummary, setShowSummary] = useState(false);
   const [game, setGame] = useState<GameState | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisJobView | null>(null);
-  const [selectedMove, setSelectedMove] = useState(1);
+  const [playback, setPlayback] = useState<{ move: number; target: number | null }>({ move: 1, target: null });
+  const selectedMove = playback.move;
+  const selectMove = useCallback((next: number | ((move: number) => number)) => {
+    setPlayback(previous => ({ move: typeof next === "number" ? next : next(previous.move), target: null }));
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const [reauthenticate, setReauthenticate] = useState(false);
   const [requesting, setRequesting] = useState(false);
@@ -149,6 +154,7 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
     };
     let starting = method === "POST";
     if (method === "POST") {
+      selectMove(move => move);
       setRequesting(true);
       setError(null);
     }
@@ -248,7 +254,7 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
       if (isCurrent()) setRequesting(false);
       controller.abort();
     }
-  }, [copy.failed, dictionary, gameId, loadSupportPrice, nativeAnalysis, playerKey, progressiveCopy.activeGame, refresh]);
+  }, [copy.failed, dictionary, gameId, loadSupportPrice, nativeAnalysis, playerKey, progressiveCopy.activeGame, refresh, selectMove]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load("OPEN"), 0);
@@ -284,15 +290,43 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
     : current?.classification === "brilliant" ? "success" : "neutral";
   const atLastAvailableMove = selectedMove >= availableMoves;
   const waitingForMoves = atLastAvailableMove && analysis?.status === "running" && availableMoves < (game?.moveCount ?? 0);
+  const playingMoves = playback.target !== null;
   const summaries = useMemo(() => result ? {
     black: reviewPlayerSummary(result.moves, "black"), white: reviewPlayerSummary(result.moves, "white"),
   } : null, [result]);
   const preliminary = Boolean(result && (analysis?.status !== "completed"
     || result.moves.length < (game?.moveCount ?? 0) || summaries?.black.preliminary || summaries?.white.preliminary));
   const exitReview = () => {
+    selectMove(selectedMove);
     if (window.history.length > 1) router.back();
     else router.replace(href("/review"));
   };
+  const advanceReview = () => {
+    if (playingMoves) {
+      selectMove(selectedMove);
+    } else if (atLastAvailableMove) {
+      setShowSummary(true);
+    } else if (result) {
+      setPlayback(previous => {
+        const target = nextReviewMove(result.moves, previous.move);
+        const move = Math.min(previous.move + 1, target);
+        return { move, target: move < target ? target : null };
+      });
+    }
+  };
+  useEffect(() => {
+    if (playback.target === null || showSummary || loading || reauthenticate) return;
+    const end = Math.min(playback.target, availableMoves);
+    // Schedule from each rendered position so the browser can show every move.
+    const timer = window.setTimeout(() => {
+      setPlayback(previous => {
+        if (previous !== playback) return previous;
+        const move = previous.move < end ? previous.move + 1 : previous.move;
+        return { move, target: move < end ? end : null };
+      });
+    }, REVIEW_MOVE_INTERVAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [availableMoves, loading, playback, reauthenticate, showSummary]);
   useEffect(() => {
     const strip = timelineRef.current;
     const active = strip?.querySelector<HTMLElement>('[aria-current="step"]');
@@ -306,12 +340,12 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
         && event.target.closest("input, textarea, select, [contenteditable], .web-navigation"))) return;
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
-      setSelectedMove((move) => event.key === "Home" ? 0 : event.key === "End" ? availableMoves
+      selectMove((move) => event.key === "Home" ? 0 : event.key === "End" ? availableMoves
         : Math.max(0, Math.min(availableMoves, move + (event.key === "ArrowLeft" ? -1 : 1))));
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [availableMoves, showSummary]);
+  }, [availableMoves, selectMove, showSummary]);
   const quotaReset = quotaRetryAt
     ? new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(quotaRetryAt)
     : null;
@@ -431,7 +465,7 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
               {nativeAnalysis && analysis.status === "completed" && (error || result.moves.length < game.moveCount) ? (
                 <button onClick={() => {
                   setShowSummary(false);
-                  setSelectedMove(1);
+                  selectMove(1);
                   void load("POST");
                 }} type="button">{copy.retry}</button>
               ) : null}
@@ -448,7 +482,7 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
               </div>
               <div aria-hidden="true" className={styles.winrateBar}><span style={{ width: `${winrates.black * 100}%` }} /></div>
             </section>
-            <section className={styles.moveAssessment} aria-live="polite">
+            <section className={styles.moveAssessment} aria-busy={playingMoves} aria-live="polite">
               <LearnTeacher tone={coachTone}>
                 <div className={styles.assessmentHeading}>
                   <span className={current?.classification ? styles[current.classification] : undefined}>{current?.classification
@@ -473,26 +507,25 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
               <AnalysisBoard board={board} bestMove={current?.bestMove ?? undefined} bestMoveLabel={progressiveCopy.bestMove} label={copy.boardLabel.replaceAll("{size}", String(game.boardSize))} playedMove={current?.playedMove} size={game.boardSize} />
             </section>
             <div className={styles.moveTimeline}>
-              <button aria-label={copy.previous} disabled={selectedMove <= 0} onClick={() => setSelectedMove(move => Math.max(0, move - 1))} type="button"><ChevronLeft size={20} /></button>
+              <button aria-label={copy.previous} disabled={selectedMove <= 0} onClick={() => selectMove(move => Math.max(0, move - 1))} type="button"><ChevronLeft size={20} /></button>
               <nav aria-label={copy.movesLabel} className={styles.moveStrip} ref={timelineRef}>
                 {result.moves.map((move) => (
                   <button aria-current={move.moveNumber === selectedMove ? "step" : undefined}
                     data-key-move={isKeyReviewMove(move) || undefined}
-                    key={move.moveNumber} onClick={() => setSelectedMove(move.moveNumber)} type="button">
+                    key={move.moveNumber} onClick={() => selectMove(move.moveNumber)} type="button">
                     <small>{move.moveNumber}.</small><i aria-hidden="true" className={`${styles.metricStone} ${move.color === "black" ? styles.blackMetricStone : styles.whiteMetricStone}`} /><strong>{move.playedMove}</strong>
                   </button>
                 ))}
               </nav>
-              <button aria-label={copy.next} disabled={atLastAvailableMove} onClick={() => setSelectedMove(move => Math.min(availableMoves, move + 1))} type="button"><ChevronRight size={20} /></button>
+              <button aria-label={copy.next} disabled={atLastAvailableMove} onClick={() => selectMove(move => Math.min(availableMoves, move + 1))} type="button"><ChevronRight size={20} /></button>
             </div>
             <div className={styles.moveControls}>
-              <button aria-label={experienceCopy.first} className={styles.jumpMove} disabled={selectedMove <= 0} onClick={() => setSelectedMove(0)} type="button"><ChevronsLeft size={19} /></button>
-              <button className={styles.nextMove} disabled={waitingForMoves}
-                onClick={() => atLastAvailableMove ? setShowSummary(true) : setSelectedMove(move => nextReviewMove(result.moves, move))} type="button">
-                <span>{waitingForMoves ? experienceCopy.nextMovesPending : atLastAvailableMove ? experienceCopy.summary : experienceCopy.nextKeyMove}</span>
-                {!waitingForMoves ? <ArrowRight size={18} /> : null}
+              <button aria-label={experienceCopy.first} className={styles.jumpMove} disabled={selectedMove <= 0} onClick={() => selectMove(0)} type="button"><ChevronsLeft size={19} /></button>
+              <button className={styles.nextMove} disabled={!playingMoves && waitingForMoves} onClick={advanceReview} type="button">
+                <span>{playingMoves ? experienceCopy.pauseReplay : waitingForMoves ? experienceCopy.nextMovesPending : atLastAvailableMove ? experienceCopy.summary : experienceCopy.nextKeyMove}</span>
+                {playingMoves ? <Pause size={18} /> : !waitingForMoves ? <ArrowRight size={18} /> : null}
               </button>
-              <button aria-label={experienceCopy.last} className={styles.jumpMove} disabled={selectedMove >= result.moves.length} onClick={() => setSelectedMove(result.moves.length)} type="button"><ChevronsRight size={19} /></button>
+              <button aria-label={experienceCopy.last} className={styles.jumpMove} disabled={atLastAvailableMove} onClick={() => selectMove(availableMoves)} type="button"><ChevronsRight size={19} /></button>
             </div>
           </div>
         )

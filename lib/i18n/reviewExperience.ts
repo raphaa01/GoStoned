@@ -2,7 +2,7 @@ import type { Locale } from "./config";
 
 const en = {
   title: "Game review", back: "Back", nextKeyMove: "Next key move", first: "First move", last: "Last move",
-  nextMovesPending: "Analyzing more moves…", coach: "Coach", gameComment: "Move comment",
+  nextMovesPending: "Analyzing more moves…", pauseReplay: "Pause replay", coach: "Coach", gameComment: "Move comment",
   done: "Done", summary: "Game summary", accuracy: "Accuracy", winner: "Winner", returnToAnalysis: "Back to analysis",
   initial: "Starting position", reviewed: "{done} of {total} moves",
   partial: "Preliminary · {done} of {total} moves", preliminary: "Preliminary",
@@ -14,7 +14,7 @@ const en = {
 
 const de: typeof en = {
   title: "Partie-Analyse", back: "Zurück", nextKeyMove: "Nächster Schlüsselzug", first: "Zum Anfang", last: "Zum Ende",
-  nextMovesPending: "Weitere Züge werden analysiert…", coach: "Coach", gameComment: "Zugkommentar",
+  nextMovesPending: "Weitere Züge werden analysiert…", pauseReplay: "Wiedergabe pausieren", coach: "Coach", gameComment: "Zugkommentar",
   done: "Fertig", summary: "Partieübersicht", accuracy: "Genauigkeit", winner: "Gewonnen", returnToAnalysis: "Zur Analyse",
   initial: "Startposition", reviewed: "{done} von {total} Zügen",
   partial: "Vorläufig · {done} von {total} Zügen", preliminary: "Vorläufig",
