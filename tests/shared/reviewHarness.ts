@@ -219,7 +219,7 @@ export function registerReviewTests(authenticatedServer = false) {
     expect(errors).toEqual([]);
   });
 
-  test("the board stays fixed for absent, single-line and wrapped move comments", async ({ page }) => {
+  test("the Beta Coach speech bubble holds a wrapped move comment without shifting the board", async ({ page }, info) => {
     const { fixture, result, game } = await reviewHarness(page);
     Object.assign(game, { boardSize: 9, moveCount: 48, moves: captureIncidentMoves,
       board: replayMoves(9, captureIncidentMoves) });
@@ -232,6 +232,7 @@ export function registerReviewTests(authenticatedServer = false) {
     const player = page.locator("[data-review-player]");
     const board = player.locator("svg[role=img]");
     const assessment = player.locator('section[aria-live="polite"]');
+    const speech = assessment.locator(".learn-teacher__speech");
     const evaluation = player.locator("section").first();
     await expect(board).toBeVisible();
     await player.getByRole("button", { name: "Zum Anfang", exact: true }).click();
@@ -240,9 +241,10 @@ export function registerReviewTests(authenticatedServer = false) {
       await expect(assessment.locator("p")).toHaveCount(0);
       const initial = await board.boundingBox();
       await player.getByRole("navigation").getByRole("button").nth(37).click();
-      await expect(assessment.locator("p")).toHaveText(`Coach ${generated}`);
+      await expect(assessment.locator(".learn-teacher__avatar")).toBeVisible();
+      await expect(speech.locator("p")).toHaveText(`Coach ${generated}`);
       expect(await board.boundingBox()).toEqual(initial);
-      expect(await assessment.evaluate(element => {
+      expect(await speech.evaluate(element => {
         const comment = element.querySelector("p")!;
         return comment.scrollHeight <= comment.clientHeight + 1
           && comment.getBoundingClientRect().bottom <= element.getBoundingClientRect().bottom;
@@ -253,6 +255,14 @@ export function registerReviewTests(authenticatedServer = false) {
       expect(await board.boundingBox()).toEqual(initial);
       await fitsViewport(page);
     }
+    await page.setViewportSize(info.project.use.viewport!);
+    await player.getByRole("navigation").getByRole("button").nth(37).click();
+    await page.screenshot({ path: `.cache/review-coach-${info.project.name}.png`, animations: "disabled" });
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = "dark";
+      document.documentElement.dataset.mobileTheme = "dark";
+    });
+    await page.screenshot({ path: `.cache/review-coach-dark-${info.project.name}.png`, animations: "disabled" });
   });
 
   test("a ten-move preview remains navigable and waits for later moves before opening the summary", async ({ page }) => {

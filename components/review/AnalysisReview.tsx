@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { LearnTeacher } from "@/components/learn/LearnTeacher";
 import { ApiRequestError, readApi } from "@/lib/client/api";
 import { assertResponseActor } from "@/lib/client/identityAuthority";
 import { localizedApiError } from "@/lib/i18n/dictionary";
@@ -279,6 +280,8 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
   const winrates = evaluation ? fixedColorWinrates(evaluation) : null;
   const scoreLead = evaluation ? fixedColorScoreLead(evaluation) : null;
   const comment = current && boardBefore && game ? reviewMoveComment(current, boardBefore, game.boardSize, locale) : null;
+  const coachTone = current?.classification === "mistake" || current?.classification === "blunder" ? "correction"
+    : current?.classification === "brilliant" ? "success" : "neutral";
   const atLastAvailableMove = selectedMove >= availableMoves;
   const waitingForMoves = atLastAvailableMove && analysis?.status === "running" && availableMoves < (game?.moveCount ?? 0);
   const summaries = useMemo(() => result ? {
@@ -446,19 +449,25 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
               <div aria-hidden="true" className={styles.winrateBar}><span style={{ width: `${winrates.black * 100}%` }} /></div>
             </section>
             <section className={styles.moveAssessment} aria-live="polite">
-              <div>
-                <span className={current?.classification ? styles[current.classification] : undefined}>{current?.classification
-                  ? copy.classifications[current.classification] : current ? progressiveCopy.preview : experienceCopy.initial}</span>
-                <strong>{current ? `${current.moveNumber}. ${current.playedMove}` : ""}</strong>
-                {current?.provisional ? <small>{experienceCopy.preliminary}</small> : null}
-                {current?.bestMove && current.bestMove !== current.playedMove
-                  ? <small>{progressiveCopy.bestMove}: {current.bestMove}</small> : null}
-              </div>
-              {error ? (
-                <p role="alert">{error} <button className={styles.retryInline} disabled={requesting} onClick={() => void load("POST")} type="button">{copy.retry}</button></p>
-              ) : comment ? (
-                <p><b>{comment.generated ? experienceCopy.coach : experienceCopy.gameComment}</b> {comment.text}</p>
-              ) : null}
+              <LearnTeacher tone={coachTone}>
+                <div className={styles.assessmentHeading}>
+                  <span className={current?.classification ? styles[current.classification] : undefined}>{current?.classification
+                    ? copy.classifications[current.classification] : current ? progressiveCopy.preview : experienceCopy.initial}</span>
+                  {current ? <strong>{current.moveNumber}. {current.playedMove}</strong> : null}
+                </div>
+                {current && (current.provisional || (current.bestMove && current.bestMove !== current.playedMove)) ? (
+                  <div className={styles.assessmentDetails}>
+                    {current.provisional ? <small>{experienceCopy.preliminary}</small> : null}
+                    {current.bestMove && current.bestMove !== current.playedMove
+                      ? <small>{progressiveCopy.bestMove}: {current.bestMove}</small> : null}
+                  </div>
+                ) : null}
+                {error ? (
+                  <p role="alert">{error} <button className={styles.retryInline} disabled={requesting} onClick={() => void load("POST")} type="button">{copy.retry}</button></p>
+                ) : comment ? (
+                  <p><b>{comment.generated ? experienceCopy.coach : experienceCopy.gameComment}</b> {comment.text}</p>
+                ) : null}
+              </LearnTeacher>
             </section>
             <section className={styles.boardPanel}>
               <AnalysisBoard board={board} bestMove={current?.bestMove ?? undefined} bestMoveLabel={progressiveCopy.bestMove} label={copy.boardLabel.replaceAll("{size}", String(game.boardSize))} playedMove={current?.playedMove} size={game.boardSize} />
