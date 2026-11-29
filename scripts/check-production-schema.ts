@@ -29,6 +29,7 @@ type SchemaRow = {
   game_share_accessible: boolean;
   learn_progress_rls: boolean;
   learn_progress_writable: boolean;
+  opening_progress_ready: boolean;
   analysis_price_vote_constraint: string | null;
   analysis_price_vote_primary: string | null;
   analysis_price_vote_rls: boolean;
@@ -181,6 +182,11 @@ async function checkProductionSchema(): Promise<void> {
          AND has_table_privilege(current_user, to_regclass('public.learn_progress'), 'UPDATE'),
          false
        ) AS learn_progress_writable,
+       EXISTS (
+         SELECT 1 FROM pg_attribute
+          WHERE attrelid = to_regclass('public.learn_progress')
+            AND attname = 'opening_progress' AND atttypid = 'jsonb'::regtype AND attnotnull AND NOT attisdropped
+       ) AS opening_progress_ready,
        (SELECT pg_get_constraintdef(oid)
           FROM pg_constraint
          WHERE conname = 'analysis_price_votes_price_check'
@@ -267,6 +273,7 @@ async function checkProductionSchema(): Promise<void> {
     gameShareAccessible: row.game_share_accessible,
     learnProgressRls: row.learn_progress_rls,
     learnProgressWritable: row.learn_progress_writable,
+    openingProgressReady: row.opening_progress_ready,
     analysisPriceVoteConstraint: row.analysis_price_vote_constraint,
     analysisPriceVotePrimary: row.analysis_price_vote_primary,
     analysisPriceVoteRls: row.analysis_price_vote_rls,

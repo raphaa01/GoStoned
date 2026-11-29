@@ -43,6 +43,7 @@ const currentSnapshot: ProductionSchemaSnapshot = {
   gameShareAccessible: true,
   learnProgressRls: true,
   learnProgressWritable: true,
+  openingProgressReady: true,
   analysisPriceVoteConstraint:
     "CHECK ((monthly_price_eur = ANY (ARRAY[3, 5, 8, 12])))",
   analysisPriceVotePrimary: "PRIMARY KEY (user_id)",
@@ -72,6 +73,7 @@ test("rejects missing or inaccessible learning progress storage before deploymen
   assert.throws(() => validateProductionSchemaContract({...currentSnapshot, learnProgressRls:false}), /learning progress/);
   assert.throws(() => validateProductionSchemaContract({...currentSnapshot, learnProgressWritable:false}), /learning progress/);
   assert.match(productionPreflight, /learn_progress/);
+  assert.throws(() => validateProductionSchemaContract({ ...currentSnapshot, openingProgressReady: false }), /migration 063/);
 });
 
 test("rejects missing or invalid analysis price-vote storage before deployment", () => {

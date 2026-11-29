@@ -1,6 +1,6 @@
 import { AppShell } from "@/components/layout/AppShell";
 import { FriendsHub } from "@/components/friends/FriendsHub";
-import { LearningGuide } from "@/components/learn/LearningGuide";
+import { LearnSections } from "@/components/learn/LearnSections";
 import { TrainingGame } from "@/components/learn/TrainingGame";
 import { SettingsView } from "@/components/settings/SettingsView";
 import { ProfileView } from "@/components/profile/ProfileView";
@@ -27,7 +27,7 @@ export async function AccountFriendsPage({ locale }: { locale: Locale }) {
 
 export async function AccountLearnPage({ locale }: { locale: Locale }) {
   await requireAccountPage("/learn", locale);
-  return <AppShell><LearningGuide /></AppShell>;
+  return <AppShell><LearnSections /></AppShell>;
 }
 
 export async function AccountTrainingGamePage({ locale }: { locale: Locale }) {

@@ -27,7 +27,7 @@ export async function PUT(request: NextRequest) {
     assertAuthMutationRequest(request, { requireJson: true });
     const user = await requireRequestUser(request);
     const body = await readBoundedJsonObject(request, {
-      maxBytes: 16_384,
+      maxBytes: 262_144,
       maxChunks: 128,
       idleTimeoutMs: 1_000,
       totalTimeoutMs: 2_000,

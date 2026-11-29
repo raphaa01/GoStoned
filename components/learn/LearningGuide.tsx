@@ -9,7 +9,7 @@ import { canOpenLearnLesson, recommendedLearnLesson } from "@/lib/learn/access";
 import { formatLearn, learnUiCopy, LEARN_LESSONS, LEARN_STAGES, lessonById, line } from "@/lib/learn/curriculum";
 import { completeLearnLesson, learnStepBookmark, type LearnLessonId, type LearnProgress, type LearnStepBookmark } from "@/lib/learn/progress";
 import { LessonPlayer } from "./LessonPlayer";
-import { useLearnProgress } from "./useLearnProgress";
+import type { useLearnProgress } from "./useLearnProgress";
 
 const stageIcons = [Grid2X2, BookOpen, Link2, Swords, Flag, ScanLine, Map, Sparkles];
 
@@ -22,11 +22,10 @@ function withOpenedLesson(progress: LearnProgress, lessonId: LearnLessonId, step
   };
 }
 
-export function LearningGuide() {
+export function LearningGuide({ progress, loaded, commit }: ReturnType<typeof useLearnProgress>) {
   const { locale } = useI18n();
   const { user, loading: authLoading, error: authError } = useAuth();
   const developerAccess = !authLoading && !authError && user?.developerAccess === true;
-  const { progress, loaded, commit } = useLearnProgress();
   const [activeLessonId, setActiveLessonId] = useState<LearnLessonId | null>(null);
   const currentNode = useRef<HTMLButtonElement | null>(null);
   const lastScrollTarget = useRef<string | null>(null);

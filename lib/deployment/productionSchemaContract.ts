@@ -25,6 +25,7 @@ export type ProductionSchemaSnapshot = Readonly<{
   gameShareAccessible: boolean;
   learnProgressRls: boolean;
   learnProgressWritable: boolean;
+  openingProgressReady: boolean;
   analysisPriceVoteConstraint: string | null;
   analysisPriceVotePrimary: string | null;
   analysisPriceVoteRls: boolean;
@@ -59,6 +60,9 @@ export function validateProductionSchemaContract(
   }
   if (!snapshot.learnProgressRls || !snapshot.learnProgressWritable) {
     throw new Error("Production database schema is stale: learning progress storage or server permissions.");
+  }
+  if (!snapshot.openingProgressReady) {
+    throw new Error("Production database schema is stale: opening progress storage; run migration 063.");
   }
   if (!snapshot.analysisPriceVoteRls || !snapshot.analysisPriceVoteWritable) {
     throw new Error("Production database schema is stale: analysis price-vote storage or server permissions.");
