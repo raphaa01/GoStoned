@@ -37,5 +37,5 @@ Beim Doppel-Hane spielt KataGo nach dem Gegenatari auch den Fang auf F19. Der Ku
 
 ## Browserprüfungen
 
-- Website mit lokalem PostgreSQL und gestarteter Produktionsversion auf Port 3101. `npx playwright test --config playwright.review.config.ts openings.spec.ts`
+- Website mit isoliertem lokalem PostgreSQL und gestarteter Produktionsversion auf Port 3101. Setze `DATABASE_URL`, `GOSTONE_SMOKE_DATABASE_NAME` und `GOSTONE_SMOKE_DATABASE_ROLE` auf die lokale Testdatenbank. `npx playwright test --config playwright.review.config.ts openings.spec.ts`
 - Capacitor-Weboberfläche nach `npm run mobile:build`. `npx playwright test --config playwright.mobile-board-designs.config.ts openings.spec.ts`

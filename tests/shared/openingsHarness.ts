@@ -3,7 +3,6 @@ import { directThreeThree as course } from "../../lib/learn/directThreeThree";
 import type { OpeningBookmark, OpeningProgress } from "../../lib/learn/openingProgress";
 import { createOpeningTree, displayPoint, drillEdges, replayOpening, type OpeningLesson } from "../../lib/learn/openings";
 import { emptyLearnProgress, mergeLearnProgress, parseLearnProgress, type LearnProgress } from "../../lib/learn/progress";
-import { COMMUNITY_RULES_VERSION } from "../../lib/moderation/communityContract";
 import { assertNoOverflow, installHarness } from "./boardDesignHarness";
 
 const root = createOpeningTree(course.variants);
@@ -78,8 +77,9 @@ async function finishLesson(page: Page, lesson: OpeningLesson, startingTheory = 
   await expect(player(page).locator(".learn-teacher__speech")).toContainText(lesson.goal.de);
 }
 
-export function registerOpeningsTests(mobile: boolean) {
-  test("opening course teaches, branches, resumes and unlocks training", async ({ page }, info) => {
+export function registerOpeningsTests(authenticate?: (page: Page, baseURL: string | undefined) => Promise<void>) {
+  const mobile = !authenticate;
+  test("opening course teaches, branches, resumes and unlocks training", async ({ page, baseURL }, info) => {
     test.setTimeout(210_000);
     if (mobile) {
       await installHarness(page);
@@ -88,17 +88,7 @@ export function registerOpeningsTests(mobile: boolean) {
         if (route.request().method() === "PUT") saved = mergeLearnProgress(saved, parseLearnProgress(route.request().postDataJSON().progress));
         await route.fulfill({ json: { ok: true, progress: saved } });
       });
-    } else {
-      const identity = crypto.randomUUID().replaceAll("-", "");
-      const registered = await page.request.post("/api/auth/register", {
-        headers: { "x-gostone-community-rules": COMMUNITY_RULES_VERSION },
-        data: {
-          username: `joseki_${identity.slice(0, 9)}`, email: `${identity}@example.test`, password: crypto.randomUUID(),
-          startingStrength: "unspecified", knownRank: null, boardPlacement: "direct",
-        },
-      });
-      expect(registered.status(), await registered.text()).toBe(201);
-    }
+    } else await authenticate(page, baseURL);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const openings = page.getByRole("tab", { name: "Eröffnungen", exact: true });

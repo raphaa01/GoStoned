@@ -10425,6 +10425,7 @@ html:not([data-mobile-app="true"]) .go-board[data-preview-color="white"] .inters
 
 /* Opening courses share the Learn board, trainer and control palette. */
 .learn-section-nav { margin-inline: auto; max-width: 700px; padding: 12px clamp(14px, 3vw, 22px) 4px; }
+.learn-section-nav:has(+ [role="tabpanel"]:not([hidden]) .learn-player) { display: none; }
 .learn-section-tabs {
   border-bottom: 1px solid var(--color-line);
   display: flex;
