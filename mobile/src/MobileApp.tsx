@@ -15,7 +15,7 @@ import { SharedGameView } from "@/components/game/SharedGameView";
 import { PlayWorkspace } from "@/components/game/PlayWorkspace";
 import { I18nProvider, useI18n } from "@/components/i18n/I18nProvider";
 import { LeaderboardView } from "@/components/leaderboard/LeaderboardView";
-import { LearningGuide } from "@/components/learn/LearningGuide";
+import { LearnSections } from "@/components/learn/LearnSections";
 import { TrainingGame } from "@/components/learn/TrainingGame";
 import { MobileLegalPage } from "./MobileLegalPage";
 import { PuzzleWorkspace } from "@/components/puzzles/PuzzleWorkspace";
@@ -112,7 +112,7 @@ function MobileRoute() {
     case "/profile": content = <PushedScreen><MobileAccountGate returnTo="/profile" title={copy.profile}><MobileProfile /></MobileAccountGate></PushedScreen>; break;
     case "/profile/settings": content = <PushedScreen><MobileAccountGate returnTo="/profile/settings" title={getSettingsCopy(locale).title}><MobileSettings /></MobileAccountGate></PushedScreen>; break;
     case "/friends": content = <PushedScreen><MobileAccountGate returnTo="/friends" title={copy.friends}><FriendsHub tournamentTrophies="mobile" /></MobileAccountGate></PushedScreen>; break;
-    case "/learn": content = <div className="mobile-tab-screen mobile-learn-screen"><MobileAccountGate returnTo="/learn" title={dictionary.nav.learn}><LearningGuide /></MobileAccountGate></div>; break;
+    case "/learn": content = <div className="mobile-tab-screen mobile-learn-screen"><MobileAccountGate returnTo="/learn" title={dictionary.nav.learn}><LearnSections /></MobileAccountGate></div>; break;
     case "/learn/ai": content = <PushedScreen><TrainingGame /></PushedScreen>; break;
     case "/review": content = <div className="mobile-tab-screen mobile-review-screen"><MobileAccountGate returnTo="/review" title={dictionary.nav.review}><ReviewGuide /></MobileAccountGate></div>; break;
     case "/puzzles": content = <div className="mobile-tab-screen mobile-puzzle-screen"><PuzzleWorkspace initialMode={search.get("mode") === "practice" ? "practice" : "daily"} /></div>; break;

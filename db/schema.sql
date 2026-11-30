@@ -3635,11 +3635,13 @@ CREATE TABLE IF NOT EXISTS learn_progress (
   completed_stages JSONB NOT NULL DEFAULT '[]'::jsonb,
   last_step_by_lesson JSONB NOT NULL DEFAULT '{}'::jsonb,
   challenge_results JSONB NOT NULL DEFAULT '{}'::jsonb,
+  opening_progress JSONB NOT NULL DEFAULT '{}'::jsonb,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT learn_progress_completed_lesson_ids_check CHECK (jsonb_typeof(completed_lesson_ids) = 'array'),
   CONSTRAINT learn_progress_completed_stages_check CHECK (jsonb_typeof(completed_stages) = 'array'),
   CONSTRAINT learn_progress_last_step_check CHECK (jsonb_typeof(last_step_by_lesson) = 'object'),
-  CONSTRAINT learn_progress_challenge_results_check CHECK (jsonb_typeof(challenge_results) = 'object')
+  CONSTRAINT learn_progress_challenge_results_check CHECK (jsonb_typeof(challenge_results) = 'object'),
+  CONSTRAINT learn_progress_opening_progress_check CHECK (jsonb_typeof(opening_progress) = 'object')
 );
 
 ALTER TABLE learn_progress ENABLE ROW LEVEL SECURITY;

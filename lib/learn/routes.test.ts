@@ -25,7 +25,7 @@ async function withSession<T>(action: (statements: {sql:string; values:readonly 
       statements.push({sql,values});
       if (sql.includes("FROM user_sessions")) return {rows:[{id:userId,username:"learner",display_name:"Learner",expires_at:new Date(Date.now()+60_000)}]};
       if (sql.includes("INSERT INTO learn_progress")) {
-        saved = {completed_lesson_ids:JSON.parse(String(values[1])),current_lesson_id:values[2],completed_stages:JSON.parse(String(values[3])),last_step_by_lesson:JSON.parse(String(values[4])),challenge_results:JSON.parse(String(values[5])),updated_at:values[6]};
+        saved = {completed_lesson_ids:JSON.parse(String(values[1])),current_lesson_id:values[2],completed_stages:JSON.parse(String(values[3])),last_step_by_lesson:JSON.parse(String(values[4])),challenge_results:JSON.parse(String(values[5])),opening_progress:JSON.parse(String(values[6])),updated_at:values[7]};
         return {rows:[saved]};
       }
       if (sql.includes("FROM learn_progress")) return {rows:saved ? [saved] : []};
@@ -57,6 +57,17 @@ test("account progress uses the authenticated owner and merges completed lessons
   for (const statement of statements.filter(({sql})=>sql.includes("FROM learn_progress") || sql.includes("INSERT INTO learn_progress"))) assert.equal(statement.values[0],userId);
   assert.ok(statements.some(({sql})=>sql.includes("pg_advisory_xact_lock")));
   assert.equal((await PUT(request("/api/learn/progress","PUT",{progress:second,userId:"someone-else"},true))).status,400);
+}));
+
+test("opening progress survives an older client's learning-path update", async () => withSession(async () => {
+  const original = emptyLearnProgress();
+  const openings = { "direct-three-three": { completed: ["idea"], seen: ["idea:0"], attempts: [] } };
+  const first = await PUT(request("/api/learn/progress", "PUT", { progress: { ...original, openings } }, true));
+  assert.equal(first.status, 200);
+  const staleClient = { ...original, updatedAt: "2026-11-29T00:00:00Z", completedLessonIds: ["s1-board"] };
+  assert.equal((await PUT(request("/api/learn/progress", "PUT", { progress: staleClient }, true))).status, 200);
+  const saved = await GET(request("/api/learn/progress", "GET", undefined, true));
+  assert.deepEqual((await saved.json()).progress, { ...staleClient, openings });
 }));
 
 test("learning settlement replays legal moves and refuses invented results", async () => withSession(async () => {

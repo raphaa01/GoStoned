@@ -22,17 +22,33 @@ export function useLearnProgress() {
   const [loadedUserId, setLoadedUserId] = useState<string | null | undefined>(undefined);
   const progressRef = useRef(progress);
   const identity = useRef<{ key: string; userId: string | null } | null>(null);
-  const remoteQueue = useRef<Promise<void>>(Promise.resolve());
+  const pending = useRef<{ owner: NonNullable<typeof identity.current>; progress: LearnProgress } | null>(null);
+  const sending = useRef(false);
 
   const saveRemote = useCallback((next: LearnProgress) => {
     const owner = identity.current;
     if (!owner?.userId) return;
-    remoteQueue.current = remoteQueue.current.then(async () => {
-      if (identity.current !== owner) return;
+    pending.current = { owner, progress: next };
+    if (sending.current) return;
+    sending.current = true;
+    void (async () => {
       try {
-        await fetch("/api/learn/progress", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ progress: next }) });
-      } catch { /* The local copy retries on the next visit. */ }
-    });
+        while (pending.current) {
+          const work = pending.current;
+          pending.current = null;
+          if (identity.current !== work.owner) continue;
+          const body = JSON.stringify({ progress: work.progress });
+          try {
+            const response = await fetch("/api/learn/progress", {
+              method: "PUT", headers: { "Content-Type": "application/json" }, body,
+            });
+            await response.text();
+          } catch { /* The account-specific local copy retries when online or on the next visit. */ }
+        }
+      } finally {
+        sending.current = false;
+      }
+    })();
   }, []);
 
   const commit = useCallback((update: LearnProgress | ((current: LearnProgress) => LearnProgress)) => {
@@ -51,14 +67,8 @@ export function useLearnProgress() {
     const owner = { key: storageKey(userId), userId };
     identity.current = owner;
     let cancelled = false;
-    void (async () => {
-      await Promise.resolve();
-      if (cancelled) return;
-      const local = readLocal(owner.key);
-      progressRef.current = local;
-      setProgress(local);
-      setLoadedUserId(userId);
-      if (!userId) return;
+    const synchronize = async () => {
+      if (!userId || cancelled) return;
       try {
         const response = await fetch("/api/learn/progress", { cache: "no-store" });
         if (!response.ok || cancelled) return;
@@ -70,8 +80,22 @@ export function useLearnProgress() {
         writeLocal(owner.key, merged);
         saveRemote(merged);
       } catch { /* Continue with the account-specific local progress offline. */ }
+    };
+    void (async () => {
+      await Promise.resolve();
+      if (cancelled) return;
+      const local = readLocal(owner.key);
+      progressRef.current = local;
+      setProgress(local);
+      setLoadedUserId(userId);
+      await synchronize();
     })();
-    return () => { cancelled = true; identity.current = null; };
+    window.addEventListener("online", synchronize);
+    return () => {
+      cancelled = true;
+      identity.current = null;
+      window.removeEventListener("online", synchronize);
+    };
   }, [loading, saveRemote, userId]);
 
   return { progress, loaded: loadedUserId === userId && !loading, commit };

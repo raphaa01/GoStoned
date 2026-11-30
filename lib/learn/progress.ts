@@ -1,3 +1,5 @@
+import { mergeOpeningsProgress, parseOpeningsProgress, type OpeningsProgress } from "./openingProgress";
+
 export const LEARN_LESSON_IDS = [
   "s1-board",
   "s1-turns",
@@ -84,6 +86,7 @@ export type LearnProgress = Readonly<{
   completedStages: readonly number[];
   lastStepByLesson: Readonly<Partial<Record<LearnLessonId, LearnStepBookmark>>>;
   challengeResults: Readonly<Partial<Record<LearnLessonId, LearnChallengeResult>>>;
+  openings?: OpeningsProgress;
   updatedAt: string;
 }>;
 
@@ -151,6 +154,7 @@ export function parseLearnProgress(value: unknown): LearnProgress {
       };
     }
   }
+  const openings = parseOpeningsProgress(value.openings);
   return {
     version: 1,
     completedLessonIds,
@@ -158,6 +162,7 @@ export function parseLearnProgress(value: unknown): LearnProgress {
     completedStages,
     lastStepByLesson,
     challengeResults,
+    ...(Object.keys(openings).length ? { openings } : {}),
     updatedAt: typeof value.updatedAt === "string" && Number.isFinite(Date.parse(value.updatedAt))
       ? value.updatedAt
       : isoNow(),
@@ -176,6 +181,7 @@ export function mergeLearnProgress(local: LearnProgress, remote: LearnProgress):
     completedStages: [...new Set([...local.completedStages, ...remote.completedStages])],
     lastStepByLesson: { ...older.lastStepByLesson, ...newest.lastStepByLesson },
     challengeResults: { ...older.challengeResults, ...newest.challengeResults },
+    openings: mergeOpeningsProgress(local.openings ?? {}, remote.openings ?? {}),
     updatedAt: newest.updatedAt,
   });
 }
