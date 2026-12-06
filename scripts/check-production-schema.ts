@@ -30,6 +30,7 @@ type SchemaRow = {
   learn_progress_rls: boolean;
   learn_progress_writable: boolean;
   opening_progress_ready: boolean;
+  puzzle_elo_ready: boolean;
   analysis_price_vote_constraint: string | null;
   analysis_price_vote_primary: string | null;
   analysis_price_vote_rls: boolean;
@@ -187,6 +188,15 @@ async function checkProductionSchema(): Promise<void> {
           WHERE attrelid = to_regclass('public.learn_progress')
             AND attname = 'opening_progress' AND atttypid = 'jsonb'::regtype AND attnotnull AND NOT attisdropped
        ) AS opening_progress_ready,
+       NOT EXISTS (
+         SELECT 1
+           FROM (VALUES ('player_puzzle_ratings', true), ('puzzle_ratings', true), ('puzzle_rating_results', false)) AS expected(table_name, writable)
+           LEFT JOIN pg_class relation ON relation.oid = to_regclass('public.' || expected.table_name)
+          WHERE NOT COALESCE(relation.relrowsecurity
+            AND has_table_privilege(current_user, relation.oid, 'SELECT')
+            AND has_table_privilege(current_user, relation.oid, 'INSERT')
+            AND (NOT expected.writable OR has_table_privilege(current_user, relation.oid, 'UPDATE')), false)
+       ) AS puzzle_elo_ready,
        (SELECT pg_get_constraintdef(oid)
           FROM pg_constraint
          WHERE conname = 'analysis_price_votes_price_check'
@@ -274,6 +284,7 @@ async function checkProductionSchema(): Promise<void> {
     learnProgressRls: row.learn_progress_rls,
     learnProgressWritable: row.learn_progress_writable,
     openingProgressReady: row.opening_progress_ready,
+    puzzleEloReady: row.puzzle_elo_ready,
     analysisPriceVoteConstraint: row.analysis_price_vote_constraint,
     analysisPriceVotePrimary: row.analysis_price_vote_primary,
     analysisPriceVoteRls: row.analysis_price_vote_rls,

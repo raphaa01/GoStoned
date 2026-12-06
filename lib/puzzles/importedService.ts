@@ -2,9 +2,10 @@ import { query, withTransaction } from "@/lib/db";
 import { applyMove } from "@/lib/game/goEngine";
 import { GameServiceError } from "@/lib/game/gameService";
 import { toGtpCoordinate } from "@/lib/analysis/coordinates";
-import { deriveGoRank } from "@/lib/rating/rankPolicy";
 import { IMPORTED_PUZZLES, IMPORTED_CATALOG_VERSION, dailyImportedPuzzle, dailyImportedPuzzleId, matchingPuzzlePaths, puzzleText, replayPuzzleLine, type ImportedPuzzle } from "./importedCatalog";
 import { orderPuzzleQueue } from "./queue";
+import { INITIAL_PUZZLE_RATING, initialPuzzleDifficulty } from "./rating";
+import { puzzleRatingUser, readPlayerPuzzleRating, recordPuzzleRating } from "./ratingService";
 import { PUZZLE_CATEGORIES, type PuzzleAttemptInput, type PuzzleAttemptResult, type PuzzleHint, type PuzzleHub, type PuzzleKind, type PuzzlePly, type PuzzleSolution, type PuzzleView } from "./types";
 
 type AttemptRow = { id: string; attempt_count: number | null; solved: boolean | null; first_attempt_correct: boolean | null; variation_progress: PuzzlePly[] | null; variation_revision: number | null };
@@ -36,13 +37,23 @@ export async function readImportedPuzzleHub(playerKey: string, mode: PuzzleKind)
     ? [{ puzzle: dailyImportedPuzzle(date), id: dailyImportedPuzzleId(date), dailyDate: date }]
     : IMPORTED_PUZZLES.map((puzzle) => ({ puzzle, id: puzzle.id, dailyDate: null }));
   await ensureImportedCatalog(entries);
-  const result = await query<AttemptRow & { rating: number | null }>(`SELECT puzzle.id, attempt.attempt_count, attempt.solved, attempt.first_attempt_correct, attempt.variation_progress, attempt.variation_revision, rating.rating::double precision AS rating
-    FROM puzzles puzzle LEFT JOIN puzzle_attempts attempt ON attempt.puzzle_id = puzzle.id AND attempt.player_key = $1
-    LEFT JOIN player_glicko2_ratings rating ON rating.player_key = $1 WHERE puzzle.id = ANY($2::uuid[])`, [playerKey, entries.map((entry) => entry.id)]);
+  const userId = puzzleRatingUser(playerKey);
+  const [result, playerPuzzleRating] = await Promise.all([
+    query<AttemptRow & { rating: number | null }>(`SELECT puzzle.id, attempt.attempt_count, attempt.solved, attempt.first_attempt_correct, attempt.variation_progress, attempt.variation_revision, rating.rating
+      FROM unnest($2::uuid[], $3::uuid[]) AS catalog(instance_id, catalog_id)
+      JOIN puzzles puzzle ON puzzle.id = catalog.instance_id
+      LEFT JOIN puzzle_attempts attempt ON attempt.puzzle_id = puzzle.id AND attempt.player_key = $1
+      LEFT JOIN puzzle_ratings rating ON rating.puzzle_id = catalog.catalog_id`,
+    [playerKey, entries.map((entry) => entry.id), entries.map((entry) => entry.puzzle.id)]),
+    userId ? readPlayerPuzzleRating(userId) : undefined,
+  ]);
   if (result.rows.length !== entries.length) throw new Error("Imported puzzle catalog is unavailable.");
-  const rank = deriveGoRank(result.rows[0]?.rating ?? 500);
-  const puzzles = entries.map(({ puzzle, id }) => puzzleView(puzzle, result.rows.find((row) => row.id === id), mode, date));
-  return { status: "ready", mode, puzzles: orderPuzzleQueue(puzzles, rank.kind === "kyu" ? rank.value : 1), expectedPerCategory: 0, categoryCounts: Object.fromEntries(PUZZLE_CATEGORIES.map((category) => [category, 0])) as PuzzleHub["categoryCounts"], dailyCycleLength: IMPORTED_PUZZLES.length };
+  const attempts = new Map(result.rows.map((row) => [row.id, row]));
+  const puzzles = entries.map(({ puzzle, id }) => {
+    const row = attempts.get(id);
+    return { ...puzzleView(puzzle, row, mode, date), puzzleRating: row?.rating ?? initialPuzzleDifficulty(puzzle.rankKyu) };
+  });
+  return { status: "ready", mode, puzzles: orderPuzzleQueue(puzzles, playerPuzzleRating ?? INITIAL_PUZZLE_RATING), playerPuzzleRating, expectedPerCategory: 0, categoryCounts: Object.fromEntries(PUZZLE_CATEGORIES.map((category) => [category, 0])) as PuzzleHub["categoryCounts"], dailyCycleLength: IMPORTED_PUZZLES.length };
 }
 async function findAccessiblePuzzle(id: string, accountAccess: boolean): Promise<ImportedPuzzle> {
   const puzzle = IMPORTED_PUZZLES.find((candidate) => candidate.id === id);
@@ -63,6 +74,8 @@ async function findAccessiblePuzzle(id: string, accountAccess: boolean): Promise
 
 export async function attemptImportedPuzzle(id: string, playerKey: string, selected: PuzzleAttemptInput, accountAccess: boolean): Promise<PuzzleAttemptResult> {
   const puzzle = await findAccessiblePuzzle(id, accountAccess);
+  const ratingUserId = accountAccess ? puzzleRatingUser(playerKey) : null;
+  if (ratingUserId && id !== puzzle.id) await ensureImportedCatalog([{ puzzle, id: puzzle.id, dailyDate: null }]);
   return withTransaction(async (client) => {
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`puzzle:${id}:${playerKey}`]);
     const stored = await client.query<AttemptRow>("SELECT puzzle_id AS id, attempt_count, solved, first_attempt_correct, variation_progress, variation_revision FROM puzzle_attempts WHERE puzzle_id = $1 AND player_key = $2 FOR UPDATE", [id, playerKey]);
@@ -122,7 +135,10 @@ export async function attemptImportedPuzzle(id: string, playerKey: string, selec
       variation_progress = EXCLUDED.variation_progress, variation_revision = puzzle_attempts.variation_revision + 1, last_attempt_at = NOW(), solved_at = EXCLUDED.solved_at
       RETURNING puzzle_id AS id, attempt_count, solved, first_attempt_correct, variation_progress, variation_revision`, [id, playerKey, outcome === "solved", failed ? false : outcome === "solved" ? true : null, Math.max(0, selected.x), Math.max(0, selected.y), JSON.stringify(nextProgress)]);
     const state = saved.rows[0];
-    return { puzzleId: id, correct: !failed, outcome, solved: outcome === "solved", attemptCount: state.attempt_count ?? 0, firstAttemptCorrect: state.first_attempt_correct, variationProgress: nextProgress, variationRevision: state.variation_revision ?? 0, displayLine, displayLineIsComplete: true, feedback, solution: outcome === "solved" ? puzzleSolution(puzzle, nextProgress) : null };
+    const ratings = ratingUserId && row?.first_attempt_correct == null && (failed || outcome === "solved")
+      ? await recordPuzzleRating(client, ratingUserId, puzzle.id, initialPuzzleDifficulty(puzzle.rankKyu), outcome === "solved")
+      : undefined;
+    return { puzzleId: id, correct: !failed, outcome, solved: outcome === "solved", attemptCount: state.attempt_count ?? 0, firstAttemptCorrect: state.first_attempt_correct, variationProgress: nextProgress, variationRevision: state.variation_revision ?? 0, displayLine, displayLineIsComplete: true, feedback, solution: outcome === "solved" ? puzzleSolution(puzzle, nextProgress) : null, ...ratings };
   });
 }
 export async function readImportedPuzzleHint(id: string, playerKey: string, accountAccess: boolean): Promise<PuzzleHint> {

@@ -1,5 +1,7 @@
-import { countLiberties, getGroup, getNeighbors } from "@/lib/game/goEngine";
-import type { Board, Position, Stone } from "@/lib/game/types";
+import { applyMove, boardHash, countLiberties, getGroup, getNeighbors } from "@/lib/game/goEngine";
+import type { Board, BoardSize, Position, Stone, StoredMove } from "@/lib/game/types";
+import { fromGtpCoordinate } from "@/lib/analysis/coordinates";
+import type { MoveAnalysis } from "@/lib/analysis/types";
 import type { GoStoneBotMove } from "@/lib/bot/modelV1";
 import { applyTrainingAction, type TrainingPosition } from "./trainingGame";
 import { trainerBestMove, trainerBlackLead, type TrainerPositionAnalysis } from "./aiTrainer";
@@ -16,6 +18,7 @@ export type CoachEvidence = {
 
 const key = (p: Position) => `${p.x}:${p.y}`;
 const unique = (points: Position[]) => [...new Map(points.map(p => [key(p), p])).values()];
+type CoachPosition = { board: Board; boardSize: BoardSize; turn: Stone; moves: readonly StoredMove[] };
 
 function groups(board: Board, color: Stone): Position[][] {
   const visited = new Set<string>();
@@ -29,7 +32,9 @@ function groups(board: Board, color: Stone): Position[][] {
   return result;
 }
 
-function physical(before: TrainingPosition, after: TrainingPosition, move: GoStoneBotMove) {
+function physical(before: CoachPosition, after: CoachPosition, move: GoStoneBotMove): {
+  facts: string[]; stats: CoachStats; marks: CoachEvidence["marks"];
+} {
   const facts: string[] = [];
   const marks: Partial<Record<CoachReason, Position[]>> = {};
   const stats: CoachStats = { captured: 0, threatened: 0, libertiesBefore: 0, libertiesAfter: 0, libertiesGained: 0, connected: 0, lost: 0 };
@@ -59,8 +64,8 @@ function physical(before: TrainingPosition, after: TrainingPosition, move: GoSto
   if (stats.libertiesAfter === 1) {
     const liberty = unique(newGroup.flatMap(p => getNeighbors(after.board, p))).find(p => after.board[p.y][p.x] === null);
     if (liberty) {
-      const reply = applyTrainingAction(after, { kind: "play", ...liberty });
-      if (reply.ok && newGroup.every(p => reply.position.board[p.y][p.x] !== own)) {
+      const reply = applyMove(after.board, after.turn, liberty.x, liberty.y);
+      if (reply.ok && boardHash(reply.board) !== boardHash(before.board) && newGroup.every(p => reply.board[p.y][p.x] !== own)) {
         facts.push("own_threat"); marks.own_threat = newGroup;
         stats.lost = newGroup.length;
       }
@@ -95,14 +100,46 @@ export function buildCoachEvidence(before: TrainingPosition, after: TrainingPosi
   })!;
   const loss = Math.max(0, best.scoreLead - trainerBlackLead(current));
   const stable = baseline.rootInfo.visits >= 8 && current.rootInfo.visits >= 8 && best.visits >= 2;
+  const alternativeResult = applyTrainingAction(before, alternativeMove);
+  if (!alternativeResult.ok) throw new Error("The coach alternative is illegal.");
+  const runnerUp = [...baseline.moveInfos].sort((a, b) => a.order - b.order)[1];
   // A retry prompt needs a second, consistent evaluation, not a noisy quick scan.
+  return evidenceForMove(before, after, loss, stable,
+    { move: alternativeMove, position: alternativeResult.position },
+    confirmed && !!runnerUp && runnerUp.visits >= 8 && best.scoreLead - runnerUp.scoreLead >= 2);
+}
+
+export function reviewCoachEvidence(
+  size: BoardSize, moves: readonly StoredMove[],
+  move: Pick<MoveAnalysis, "moveNumber" | "color" | "bestMove" | "scoreLoss" | "classification" | "provisional">,
+  beforeBoard: Board, afterBoard: Board,
+) {
+  const replyColor = move.color === "black" ? "white" : "black";
+  const before = { boardSize: size, moves: moves.slice(0, move.moveNumber - 1), board: beforeBoard, turn: move.color };
+  const after = { boardSize: size, moves: moves.slice(0, move.moveNumber), board: afterBoard, turn: replyColor } satisfies CoachPosition;
+  const point = move.bestMove ? fromGtpCoordinate(size, move.bestMove) : null;
+  let alternative: { move: GoStoneBotMove; position: CoachPosition } | null = null;
+  if (point?.isPass) {
+    alternative = { move: { kind: "pass" }, position: { ...after, board: beforeBoard } };
+  } else if (point?.x !== undefined && point.y !== undefined) {
+    const applied = applyMove(beforeBoard, move.color, point.x, point.y);
+    if (applied.ok) alternative = { move: { kind: "play", x: point.x, y: point.y }, position: { ...after, board: applied.board } };
+  }
+  return evidenceForMove(before, after, move.scoreLoss ?? 0,
+    !move.provisional && move.scoreLoss !== null, alternative, move.classification === "brilliant");
+}
+
+function evidenceForMove(
+  before: CoachPosition, after: CoachPosition, loss: number, stable: boolean,
+  candidate: { move: GoStoneBotMove; position: CoachPosition } | null, confirmed: boolean,
+): CoachEvidence {
   const judgement = coachJudgement(loss, stable);
   const last = after.moves.at(-1)!;
   const move: GoStoneBotMove = last.isPass ? { kind: "pass" } : { kind: "play", x: last.x!, y: last.y! };
   const played = physical(before, after, move);
-  const alternativeResult = applyTrainingAction(before, alternativeMove);
-  if (!alternativeResult.ok) throw new Error("The coach alternative is illegal.");
-  const alternative = physical(before, alternativeResult.position, alternativeMove);
+  const alternativeMove = candidate?.move;
+  const alternative: Pick<ReturnType<typeof physical>, "facts" | "stats"> = candidate ? physical(before, candidate.position, candidate.move)
+    : { facts: [], stats: { captured: 0, threatened: 0, libertiesBefore: 0, libertiesAfter: 0, libertiesGained: 0, connected: 0, lost: 0 } };
   const facts = [...played.facts.map(f => `played:${f}`), ...alternative.facts.map(f => `alternative:${f}`)];
   facts.push(`played:${judgement === "good" ? "quiet_good" : judgement === "uncertain" ? "quiet_uncertain" : "quiet_error"}`);
   const reasons = COACH_REASONS.filter(reason => played.facts.includes(reason));
@@ -124,18 +161,16 @@ export function buildCoachEvidence(before: TrainingPosition, after: TrainingPosi
     const p = { x, y }; mark(7, p);
     if (stone) mark(stone === before.turn ? 0 : 1, p);
     const now = after.board[y][x]; if (now) mark(now === before.turn ? 2 : 3, p);
-    const alt = alternativeResult.position.board[y][x]; if (alt) mark(alt === before.turn ? 8 : 9, p);
+    const alt = candidate?.position.board[y][x]; if (alt) mark(alt === before.turn ? 8 : 9, p);
   }));
   if (move.kind === "play") mark(4, move);
   if (prev && !prev.isPass) mark(5, { x: prev.x!, y: prev.y! });
   Object.values(played.marks).flat().forEach(p => mark(6, p));
-  if (alternativeMove.kind === "play") mark(10, alternativeMove);
-  const runnerUp = [...baseline.moveInfos].sort((a, b) => a.order - b.order)[1];
+  if (alternativeMove?.kind === "play") mark(10, alternativeMove);
   return { context, board, facts, judgement, loss, stable, size: before.boardSize,
-    extraordinary: confirmed && judgement === "good" && move.kind === "play" && alternativeMove.kind === "play" && move.x === alternativeMove.x && move.y === alternativeMove.y
-      && !!runnerUp && runnerUp.visits >= 8 && best.scoreLead - runnerUp.scoreLead >= 2,
+    extraordinary: confirmed && judgement === "good" && move.kind === "play" && alternativeMove?.kind === "play" && move.x === alternativeMove.x && move.y === alternativeMove.y,
     numbers: played.stats, alternativeNumbers: alternative.stats, reasons, marks: played.marks,
-    alternative: alternativeMove.kind === "play" ? { x: alternativeMove.x, y: alternativeMove.y } : null };
+    alternative: alternativeMove?.kind === "play" ? { x: alternativeMove.x, y: alternativeMove.y } : null };
 }
 
 export function coachInfluence(position: TrainingPosition, analysis: TrainerPositionAnalysis) {

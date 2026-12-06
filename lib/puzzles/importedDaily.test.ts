@@ -15,7 +15,7 @@ test("daily loads, persists independently of practice, and is playable again aft
       if (sql.startsWith("INSERT INTO puzzles")) {
         for (const row of JSON.parse(values[0] as string)) if (!catalog.has(row.id)) catalog.set(row.id, row);
       }
-      if (sql.includes("FROM puzzles puzzle LEFT JOIN")) return {rows: (values[1] as string[]).map((id) => ({id, rating: 500, ...attempts.get(id)}))};
+      if (sql.includes("FROM unnest(")) return {rows: (values[1] as string[]).map((id) => ({id, rating: null, ...attempts.get(id)}))};
       if (sql.startsWith("SELECT model_name")) {
         const row = catalog.get(values[0] as string);
         return { rows: row ? [{ ...row, today }] : [] };

@@ -15,6 +15,7 @@ async function installCompactFixture(page: Page, puzzleGate?: Promise<void>) {
     requests.profile++;
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true,
       rating: { rating: 473, highestRating: 990, ratedGameCount: 46, ratingChange30Days: 113 }, preferences: { displayPreference: "both" }, recentGames,
+      playerPuzzleRating: 1510, tournamentWins: 2,
       history: Array.from({ length: 16 }, (_, index) => ({ id: String(index), ratingBefore: 1000 - index * 30, ratingAfter: 990 - index * 30, result: "loss", recordedAt: new Date(Date.now() - (16 - index) * 86400000).toISOString() })),
     }) });
   });
@@ -37,7 +38,7 @@ async function installCompactFixture(page: Page, puzzleGate?: Promise<void>) {
     requests.puzzles++;
     await puzzleGate;
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, actor: USER.playerKey, status: "ready", mode: "daily", expectedPerCategory: 1,
-      categoryCounts: {}, puzzles: [{ id: GAME_ID, kind: "daily", category: null, dailyDate: new Date().toISOString().slice(0, 10), boardSize: 9, toPlay: "black",
+      categoryCounts: {}, playerPuzzleRating: 1510, puzzles: [{ id: GAME_ID, kind: "daily", category: null, dailyDate: new Date().toISOString().slice(0, 10), boardSize: 9, toPlay: "black",
         board: Array.from({ length: 9 }, () => Array(9).fill(null)), difficulty: "beginner", attemptCount: requests.attempts,
         publishedAt: new Date().toISOString(), solved: false, firstAttemptCorrect: null, variationProgress: requests.attempts ? [{ x: 2, y: 2, color: "black", move: "C7" }] : [], variationRevision: requests.attempts, solution: null,
       }],
@@ -45,6 +46,27 @@ async function installCompactFixture(page: Page, puzzleGate?: Promise<void>) {
   });
   return requests;
 }
+
+test("the puzzle rating is visible and the recent results sit below their profile label", async ({ page }) => {
+  await installCompactFixture(page);
+  await page.goto("/");
+  await expect(page.locator(".home-puzzle-rating")).toContainText("1510");
+  await page.getByRole("link", { name: "Puzzles", exact: true }).click();
+  await expect(page.getByText("1510 · 20 kyu", { exact: true })).toBeVisible();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/profile");
+    const form = page.locator(".profile-metrics .recent-form");
+    await expect(form.locator(".result-dot")).toHaveCount(10);
+    const clearance = await form.evaluate(element => {
+      const label = element.previousElementSibling!.getBoundingClientRect();
+      const dots = element.getBoundingClientRect();
+      const card = element.closest("article")!.getBoundingClientRect();
+      return Math.min(dots.top - label.bottom, card.right - dots.right);
+    });
+    expect(clearance).toBeGreaterThanOrEqual(4);
+  }
+});
 
 test("Home prefetch and an immediate puzzle tab click share the same slow request", async ({ page }) => {
   let release!: () => void;

@@ -112,6 +112,7 @@ export type AnalysisJobView = {
   attempts: number;
   result: GameAnalysisResult | null;
   errorCode: string | null;
+  localRefinementComplete?: boolean;
   createdAt: string;
   startedAt: string | null;
   completedAt: string | null;

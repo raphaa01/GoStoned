@@ -17,7 +17,7 @@ import { GoBoard } from "@/components/game/GoBoard";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { EXPECTED_PLAYER_HEADER } from "@/lib/auth/playerBinding";
 import { accountRegistrationPath } from "@/lib/auth/returnPath";
-import { routeSnapshot, invalidateRouteData, readRouteData, puzzleRouteKey } from "@/lib/client/routeCache";
+import { routeSnapshot, invalidateRouteData, readRouteData, puzzleRouteKey, routeCacheKey } from "@/lib/client/routeCache";
 import { ApiRequestError, readApi } from "@/lib/client/api";
 import { assertResponseActor } from "@/lib/client/identityAuthority";
 import { goCoordinate } from "@/lib/game/boardAccessibility";
@@ -34,7 +34,8 @@ import {
   type PuzzlePly,
 } from "@/lib/puzzles/types";
 import { localPuzzleViewportSize } from "@/lib/puzzles/puzzleViewport";
-import { nextUnsolvedPuzzle } from "@/lib/puzzles/queue";
+import { nextUnsolvedPuzzle, orderPuzzleQueue } from "@/lib/puzzles/queue";
+import { puzzleRankLabel, puzzleRatingLabel } from "@/lib/puzzles/rating";
 import styles from "./puzzles.module.css";
 
 type PuzzleApiResponse = PuzzleHub & { actor: string };
@@ -116,6 +117,7 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
       expectedPerCategory: data.expectedPerCategory,
       categoryCounts: data.categoryCounts,
       dailyCycleLength: data.dailyCycleLength,
+      playerPuzzleRating: data.playerPuzzleRating,
     } satisfies PuzzleHub;
   }, [mode, playerKey, authenticated]);
 
@@ -196,9 +198,11 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
     if (playerKey) {
       invalidateRouteData(puzzleRouteKey("daily", playerKey));
       invalidateRouteData(puzzleRouteKey("practice", playerKey));
+      if (attempt.playerPuzzleRating !== undefined) invalidateRouteData(routeCacheKey("profile", playerKey));
     }
     setHub((current) => current ? {
       ...current,
+      playerPuzzleRating: attempt.playerPuzzleRating ?? current.playerPuzzleRating,
       puzzles: current.puzzles.map((entry) => entry.id === attempt.puzzleId ? {
         ...entry,
         attemptCount: attempt.attemptCount,
@@ -207,6 +211,7 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
         variationProgress: attempt.variationProgress,
         variationRevision: attempt.variationRevision,
         solution: attempt.solution,
+        puzzleRating: attempt.puzzleRating ?? entry.puzzleRating,
       } : entry),
     } : current);
   }, [playerKey]);
@@ -319,7 +324,8 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
 
   function changeProblem() {
     setSelectedPuzzleOwner(playerKey);
-    setSelectedPuzzleId(nextUnsolvedPuzzle(puzzles, puzzle?.id)?.id ?? null);
+    const rating = currentHub?.playerPuzzleRating;
+    setSelectedPuzzleId(nextUnsolvedPuzzle(rating === undefined ? puzzles : orderPuzzleQueue(puzzles, rating), puzzle?.id)?.id ?? null);
     clearTransientState();
   }
 
@@ -359,6 +365,12 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
     <div className={styles.page}>
       <header className={styles.hero}>
         <h1 className="product-page-title">{dictionary.nav.puzzles}</h1>
+        {currentHub?.playerPuzzleRating !== undefined ? (
+          <div className={styles.personalRating} aria-live="polite">
+            <small>{puzzleRatingLabel(locale)}</small>
+            <strong>{currentHub.playerPuzzleRating} · {puzzleRankLabel(currentHub.playerPuzzleRating, locale)}</strong>
+          </div>
+        ) : null}
       </header>
 
       <div aria-label={copy.title} className={styles.tabs} role="tablist">
@@ -383,7 +395,8 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
               <div className={styles.turn}>
                 <span aria-hidden="true" className={styles.colorStone} data-color={puzzle.toPlay} />
                 <strong>{copy.toPlay.replace("{color}", colorLabel)}</strong>
-                <span>{puzzle.rankKyu ? copy.approximateRank.replace("{rank}", String(puzzle.rankKyu)) : difficultyLabel}</span>
+                <span>{puzzle.puzzleRating !== undefined ? `${puzzle.puzzleRating} · ${puzzleRankLabel(puzzle.puzzleRating, locale)}`
+                  : puzzle.rankKyu ? copy.approximateRank.replace("{rank}", String(puzzle.rankKyu)) : difficultyLabel}</span>
               </div>
             </div>
           </div>

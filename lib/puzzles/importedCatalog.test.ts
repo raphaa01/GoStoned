@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { IMPORTED_PUZZLES, PUZZLE_EXPORT_SUMMARY, dailyImportedPuzzle, dailyImportedPuzzleId, matchingPuzzlePaths, replayPuzzleLine } from "./importedCatalog";
 import { nextUnsolvedPuzzle, orderPuzzleQueue } from "./queue";
+import { initialPuzzleDifficulty } from "./rating";
 import type { PuzzleView } from "./types";
 
 test("the supplied export contains 61 unique verified puzzles and records the four missing ones", () => {
@@ -39,11 +40,11 @@ test("daily rotation covers the entire imported catalog deterministically", () =
 
 test("kyu matches come first, solved puzzles are skipped, and all other ranks remain available", () => {
   const puzzles = [25, 30, 20, 30, 1].map((rankKyu, i) => ({ id: String(i), rankKyu, collectionOrder: i, solved: false } as PuzzleView));
-  const queue = orderPuzzleQueue(puzzles, 30);
+  const queue = orderPuzzleQueue(puzzles, initialPuzzleDifficulty(30));
   assert.deepEqual(queue.map((puzzle) => puzzle.rankKyu), [30,30,25,20,1]);
   queue[0].solved = true;
   assert.equal(nextUnsolvedPuzzle(queue)?.id, queue[1].id);
   queue[1].solved = true;
   assert.equal(nextUnsolvedPuzzle(queue)?.rankKyu, 25);
-  assert.equal(orderPuzzleQueue(puzzles, 1)[0].rankKyu, 1);
+  assert.equal(orderPuzzleQueue(puzzles, initialPuzzleDifficulty(1))[0].rankKyu, 1);
 });

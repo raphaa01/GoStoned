@@ -4,7 +4,7 @@ import { gameAnalysisInput } from "@/lib/analysis/input";
 import type { AnalysisInput, AnalysisJobView, GameAnalysisResult, KataGoTurnResult } from "@/lib/analysis/types";
 import type { TrainerPositionAnalysis } from "@/lib/learn/aiTrainer";
 import type { GameState } from "@/lib/game/types";
-import { MOBILE_KATAGO, type MobileKataGoProgress } from "./katagoContract";
+import { MOBILE_KATAGO, MOBILE_REVIEW_VISITS, type MobileKataGoProgress, type MobileReviewStrength } from "./katagoContract";
 import { queueNativeKataGo } from "./nativeKataGoQueue";
 import { withDeadline } from "./withDeadline";
 
@@ -67,8 +67,9 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-function analysisKey(game: GameState) {
-  return `${game.id}:${game.version}:${MOBILE_KATAGO.engineVersion}:${MOBILE_KATAGO.modelSha256}:preview-${MOBILE_KATAGO.previewVisits}`;
+function analysisKey(game: GameState, strength: MobileReviewStrength) {
+  const key = `${game.id}:${game.version}:${MOBILE_KATAGO.engineVersion}:${MOBILE_KATAGO.modelSha256}:preview-${MOBILE_KATAGO.previewVisits}`;
+  return strength === "quick" ? key : `${key}:visits-${MOBILE_REVIEW_VISITS[strength]}`;
 }
 
 export function preferNativeReviewResult(
@@ -83,14 +84,16 @@ export function preferNativeReviewResult(
   return verifiedMoves(incoming) >= verifiedMoves(previous) ? incoming : previous;
 }
 
-async function storedResult(game: GameState): Promise<GameAnalysisResult | null> {
+type CachedReview = { result: GameAnalysisResult; refinementComplete?: boolean };
+
+async function storedResult(game: GameState, strength: MobileReviewStrength): Promise<CachedReview | null> {
   const database = await openDatabase();
   try {
     return await new Promise((resolve, reject) => {
-      const request = database.transaction(STORE_NAME).objectStore(STORE_NAME).get(analysisKey(game));
+      const request = database.transaction(STORE_NAME).objectStore(STORE_NAME).get(analysisKey(game, strength));
       request.onerror = () => reject(request.error ?? new Error("Local analysis storage failed."));
       request.onsuccess = () => resolve(
-        (request.result as { result?: GameAnalysisResult } | undefined)?.result ?? null,
+        (request.result as CachedReview | undefined) ?? null,
       );
     });
   } finally {
@@ -98,7 +101,7 @@ async function storedResult(game: GameState): Promise<GameAnalysisResult | null>
   }
 }
 
-async function storeResult(game: GameState, result: GameAnalysisResult): Promise<void> {
+async function storeResult(game: GameState, review: CachedReview, strength: MobileReviewStrength): Promise<void> {
   const database = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -107,11 +110,14 @@ async function storeResult(game: GameState, result: GameAnalysisResult): Promise
       transaction.onerror = () => reject(transaction.error ?? new Error("Local analysis storage failed."));
       transaction.onabort = () => reject(transaction.error ?? new Error("Local analysis storage was interrupted."));
       const store = transaction.objectStore(STORE_NAME);
-      const key = analysisKey(game);
+      const key = analysisKey(game, strength);
       const request = store.get(key);
       request.onsuccess = () => {
-        const saved = (request.result as { result?: GameAnalysisResult } | undefined)?.result ?? null;
-        if (preferNativeReviewResult(saved, result) === result) store.put({ key, result });
+        const saved = request.result as CachedReview | undefined;
+        if (saved?.refinementComplete && !review.refinementComplete) return;
+        if (review.refinementComplete || preferNativeReviewResult(saved?.result ?? null, review.result) === review.result) {
+          store.put({ key, ...review });
+        }
       };
     });
   } finally {
@@ -119,16 +125,18 @@ async function storeResult(game: GameState, result: GameAnalysisResult): Promise
   }
 }
 
-function job(game: GameState, result: GameAnalysisResult | null): AnalysisJobView | null {
+function job(game: GameState, review: CachedReview | null, strength: MobileReviewStrength): AnalysisJobView | null {
+  const result = review?.result;
   if (!result) return null;
   return {
-    id: `local:${analysisKey(game)}`,
+    id: `local:${analysisKey(game, strength)}`,
     gameId: game.id,
     gameVersion: game.version,
     status: "completed",
     attempts: 1,
     result,
     errorCode: null,
+    localRefinementComplete: review.refinementComplete,
     createdAt: result.analyzedAt,
     startedAt: result.analyzedAt,
     completedAt: result.analyzedAt,
@@ -151,9 +159,9 @@ export function assertNativeKataGoStatus(status: NativeKataGoStatus): void {
   }
 }
 
-export async function readNativeKataGoAnalysis(game: GameState): Promise<AnalysisJobView | null> {
-  const saved = await withDeadline(storedResult(game), CACHE_TIMEOUT_MS, "Local review cache read timed out.").catch(() => null);
-  return job(game, saved);
+export async function readNativeKataGoAnalysis(game: GameState, strength: MobileReviewStrength = "quick"): Promise<AnalysisJobView | null> {
+  const saved = await withDeadline(storedResult(game, strength), CACHE_TIMEOUT_MS, "Local review cache read timed out.").catch(() => null);
+  return job(game, saved, strength);
 }
 
 function runningJob(
@@ -181,14 +189,16 @@ export async function runNativeKataGoAnalysis(
   game: GameState,
   onProgress?: (value: AnalysisJobView) => void,
   signal?: AbortSignal,
+  strength: MobileReviewStrength = "quick",
 ): Promise<AnalysisJobView> {
-  return queueNativeKataGo(() => runNativeKataGoAnalysisWork(game, onProgress, signal), signal);
+  return queueNativeKataGo(() => runNativeKataGoAnalysisWork(game, onProgress, signal, strength), signal);
 }
 
 async function runNativeKataGoAnalysisWork(
   game: GameState,
-  onProgress?: (value: AnalysisJobView) => void,
-  signal?: AbortSignal,
+  onProgress: ((value: AnalysisJobView) => void) | undefined,
+  signal: AbortSignal | undefined,
+  strength: MobileReviewStrength,
 ): Promise<AnalysisJobView> {
   signal?.throwIfAborted();
   const status = await readKataGoStatus(() => NativeKataGo.getStatus(), signal);
@@ -204,12 +214,12 @@ async function runNativeKataGoAnalysisWork(
   let lastPublishedRefined = 0;
   let lastPersistedMoves = 0;
   let lastPersistedRefined = 0;
-  const persist = (result: GameAnalysisResult) =>
-    withDeadline(storeResult(game, result), CACHE_TIMEOUT_MS, "Local review cache write timed out.").catch(() => undefined);
+  const persist = (review: CachedReview) =>
+    withDeadline(storeResult(game, review, strength), CACHE_TIMEOUT_MS, "Local review cache write timed out.").catch(() => undefined);
   let persistence: Promise<void> | null = null;
-  let latestCacheResult: GameAnalysisResult | undefined;
-  const queuePersistence = (result: GameAnalysisResult) => {
-    latestCacheResult = result;
+  let latestCacheResult: CachedReview | undefined;
+  const queuePersistence = (result: GameAnalysisResult, refinementComplete = false) => {
+    latestCacheResult = { result, refinementComplete };
     if (persistence) return;
     persistence = (async () => {
       while (latestCacheResult) {
@@ -282,7 +292,7 @@ async function runNativeKataGoAnalysisWork(
     response = await withDeadline(NativeKataGo.analyze({
       analysisId,
       input,
-      visitsPerTurn: MOBILE_KATAGO.defaultVisitsPerTurn,
+      visitsPerTurn: MOBILE_REVIEW_VISITS[strength],
     }), REVIEW_TIMEOUT_MS, "KataGo did not finish the review in time.", signal);
     if (response.complete === false) {
       cancellation = cancel();
@@ -305,7 +315,7 @@ async function runNativeKataGoAnalysisWork(
     if (!partial) throw analysisError;
     acceptingProgress = false;
     queuePersistence(partial);
-    return job(game, partial)!;
+    return job(game, { result: partial, refinementComplete: false }, strength)!;
   } finally {
     acceptingProgress = false;
     window.clearTimeout(revealTimer);
@@ -322,6 +332,7 @@ async function runNativeKataGoAnalysisWork(
     visitsPerTurn: response.visitsPerTurn,
   }, undefined, { allowRootOnly: true });
   if (!result) throw new Error("KataGo did not finish enough positions for a review.");
-  queuePersistence(result);
-  return job(game, result)!;
+  const refinementComplete = response.complete !== false && result.moves.length === input.moves.length;
+  queuePersistence(result, refinementComplete);
+  return job(game, { result, refinementComplete }, strength)!;
 }

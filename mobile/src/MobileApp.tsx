@@ -2,7 +2,7 @@ import { CommunityRules } from "@/components/legal/CommunityRules";
 import { ModerationBoard } from "@/components/moderation/ModerationBoard";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo } from "react";
+import { lazy, useEffect, useMemo } from "react";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import { OAuthUsernameForm } from "@/components/auth/OAuthUsernameForm";
 import { FriendsHub } from "@/components/friends/FriendsHub";
@@ -41,6 +41,8 @@ import { setMobileLocale } from "./localePreference";
 import { updateNativeChrome } from "./nativeChrome";
 import { useHashScroll, usePathname, useRouter, useSearchParams } from "./next-navigation";
 import { MobileThemeProvider } from "./theme";
+
+const MobileReviewCoach = lazy(() => import("./MobileReviewCoach"));
 
 function routeFor(pathname: string): { locale: Locale; route: string } {
   const parts = pathname.split("/").filter(Boolean);
@@ -93,7 +95,7 @@ function MobileRoute() {
     return <NativeChromeHidden><main className="mobile-auth-screen" id="main-content"><OAuthUsernameForm returnTo={search.get("returnTo")} /></main></NativeChromeHidden>;
   }
   if (review) {
-    return <NativeChromeHidden><AnalysisReview key={review[1]} gameId={review[1]} /></NativeChromeHidden>;
+    return <NativeChromeHidden><AnalysisReview key={review[1]} gameId={review[1]} mobile Coach={MobileReviewCoach} /></NativeChromeHidden>;
   }
 
   let content: React.ReactNode;
@@ -112,7 +114,7 @@ function MobileRoute() {
     case "/profile": content = <PushedScreen><MobileAccountGate returnTo="/profile" title={copy.profile}><MobileProfile /></MobileAccountGate></PushedScreen>; break;
     case "/profile/settings": content = <PushedScreen><MobileAccountGate returnTo="/profile/settings" title={getSettingsCopy(locale).title}><MobileSettings /></MobileAccountGate></PushedScreen>; break;
     case "/friends": content = <PushedScreen><MobileAccountGate returnTo="/friends" title={copy.friends}><FriendsHub tournamentTrophies="mobile" /></MobileAccountGate></PushedScreen>; break;
-    case "/learn": content = <div className="mobile-tab-screen mobile-learn-screen"><MobileAccountGate returnTo="/learn" title={dictionary.nav.learn}><LearnSections /></MobileAccountGate></div>; break;
+    case "/learn": content = <div className="mobile-tab-screen mobile-learn-screen"><MobileAccountGate returnTo="/learn" title={dictionary.nav.learn}><LearnSections mobile /></MobileAccountGate></div>; break;
     case "/learn/ai": content = <PushedScreen><TrainingGame /></PushedScreen>; break;
     case "/review": content = <div className="mobile-tab-screen mobile-review-screen"><MobileAccountGate returnTo="/review" title={dictionary.nav.review}><ReviewGuide /></MobileAccountGate></div>; break;
     case "/puzzles": content = <div className="mobile-tab-screen mobile-puzzle-screen"><PuzzleWorkspace initialMode={search.get("mode") === "practice" ? "practice" : "daily"} /></div>; break;

@@ -18,6 +18,7 @@ async function reviewHarness(page: Page, options: { missing?: boolean; quota?: b
       isPass: false, createdAt: time };
   });
   game.moveCount = 60;
+  game.board = replayMoves(game.boardSize, game.moves);
   game.status = "finished";
   game.turn = null;
   game.result = "B+R";
@@ -70,7 +71,10 @@ async function fitsViewport(page: Page) {
   }
 }
 
-export function registerReviewTests(authenticatedServer = false) {
+export function registerReviewTests(authenticatedServer = false, mobile = false) {
+  async function startAnalysis(page: Page) {
+    if (mobile) await page.getByRole("button", { name: "Analyse starten", exact: true }).click();
+  }
   if (authenticatedServer) test.beforeEach(async ({ context }) => {
     const registered = await context.request.post("/api/auth/register", { headers: { "x-gostone-community-rules": "2026-10-30" }, data: {
       username: `review_${crypto.randomUUID().slice(0, 8)}`, password: crypto.randomUUID(),
@@ -79,20 +83,27 @@ export function registerReviewTests(authenticatedServer = false) {
     } });
     expect(registered.status()).toBe(201);
   });
-  test("opening a new analysis starts once and reopening reuses the saved result", async ({ page }) => {
+  test("a new analysis starts once and reopening reuses the saved result", async ({ page }) => {
     const { requests } = await reviewHarness(page, { missing: true });
     await page.goto(`/de/review/${GAME_ID}`);
+    if (mobile) {
+      await expect(page.getByRole("img", { name: "Endstellung" }).locator("[data-review-stone]")).toHaveCount(60);
+      expect(requests).toEqual(["GET"]);
+    }
+    await startAnalysis(page);
     await expect(page.locator("[data-review-player]")).toBeVisible();
     expect(requests).toEqual(["GET", "POST"]);
     await expect(page.getByRole("button", { name: "Mit KataGo analysieren", exact: true })).toHaveCount(0);
     await expect(page.getByText(/Die Analyse kann einige Minuten dauern/)).toHaveCount(0);
     await page.reload();
+    await startAnalysis(page);
     await expect(page.locator("[data-review-player]")).toBeVisible();
     expect(requests).toEqual(["GET", "POST", "GET"]);
   });
   test("automatic start respects the weekly limit without repeated requests", async ({ page }) => {
     const { requests } = await reviewHarness(page, { missing: true, quota: true });
     await page.goto(`/de/review/${GAME_ID}`);
+    await startAnalysis(page);
     await expect(page.getByRole("heading", { name: "Deine Analyse für diese Woche läuft bereits" })).toBeVisible();
     await expect(page.locator("[data-review-player]")).toHaveCount(0);
     expect(requests).toEqual(["GET", "POST"]);
@@ -107,6 +118,7 @@ export function registerReviewTests(authenticatedServer = false) {
     await expect(page.locator(".review-workspace").getByRole("alert")).toBeVisible();
     options.failRead = false;
     await page.getByRole("button", { name: "Erneut versuchen", exact: true }).click();
+    await startAnalysis(page);
     await expect(page.locator("[data-review-player]")).toBeVisible();
     expect(requests).toEqual(["GET", "GET", "POST"]);
   });
@@ -119,6 +131,7 @@ export function registerReviewTests(authenticatedServer = false) {
       bestMove: move.moveNumber === 38 ? "D9" : toGtpCoordinate(9, move),
     })) };
     await page.goto(`/de/review/${GAME_ID}`);
+    await startAnalysis(page);
     const player = page.locator("[data-review-player]");
     const timeline = player.getByRole("navigation").getByRole("button");
     await expect(timeline).toHaveCount(48);
@@ -127,7 +140,13 @@ export function registerReviewTests(authenticatedServer = false) {
     await timeline.nth(37).click();
     await expect(player.locator('[data-review-stone="3:0"]')).toHaveCount(0);
     await expect(player.locator('[data-review-stone="2:0"]')).toHaveCount(1);
-    await expect(player).toContainText("C9 schlägt einen Stein.");
+    if (mobile) {
+      const chooser = player.getByRole("combobox", { name: "Coach-Modell" });
+      await chooser.selectOption("rules");
+      await expect(player.locator(".mobile-review-coach p")).toContainText("Nach einem Fang");
+      await expect(player).not.toContainText("C9 schlägt einen Stein.");
+      await expect(player).not.toContainText("Vorläufig");
+    } else await expect(player).toContainText("C9 schlägt einen Stein.");
     await expect(player).toContainText("Bester Zug: D9");
     const recommendation = player.locator('[data-review-marker="recommendation"]');
     await expect(recommendation.locator("title")).toHaveText("Bester Zug: D9");
@@ -150,6 +169,7 @@ export function registerReviewTests(authenticatedServer = false) {
     const clockStart = new Date("2026-11-29T10:00:00Z");
     await page.clock.install({ time: clockStart });
     await page.goto(`/de/review/${GAME_ID}`);
+    await startAnalysis(page);
     const player = page.locator("[data-review-player]");
     const timeline = player.getByRole("navigation");
     await expect(player).toBeVisible();
@@ -188,6 +208,7 @@ export function registerReviewTests(authenticatedServer = false) {
     await reviewHarness(page);
     await page.goto("/de/profile");
     await page.goto(`/de/review/${GAME_ID}`);
+    await startAnalysis(page);
     const player = page.locator("[data-review-player]");
     await expect(player).toBeVisible();
     const timeline = player.getByRole("navigation");
@@ -250,6 +271,7 @@ export function registerReviewTests(authenticatedServer = false) {
     await summary.getByRole("button", { name: "Fertig", exact: true }).click();
     await expect(page).toHaveURL(/\/de\/profile$/);
     await page.goto(`/de/review/${GAME_ID}`);
+    await startAnalysis(page);
     await expect(player).toBeVisible();
     await page.locator(".review-workspace header").getByRole("button", { name: "Zurück", exact: true }).click();
     await expect(page).toHaveURL(/\/de\/profile$/);
@@ -257,7 +279,7 @@ export function registerReviewTests(authenticatedServer = false) {
     expect(errors).toEqual([]);
   });
 
-  test("the Beta Coach speech bubble holds a wrapped move comment without shifting the board", async ({ page }, info) => {
+  if (!mobile) test("the Beta Coach speech bubble holds a wrapped move comment without shifting the board", async ({ page }, info) => {
     const { fixture, result, game } = await reviewHarness(page);
     Object.assign(game, { boardSize: 9, moveCount: 48, moves: captureIncidentMoves,
       board: replayMoves(9, captureIncidentMoves) });
@@ -303,6 +325,22 @@ export function registerReviewTests(authenticatedServer = false) {
     await page.screenshot({ path: `.cache/review-coach-dark-${info.project.name}.png`, animations: "disabled" });
   });
 
+  if (mobile) test("the app can switch Coach models and keeps that preference when reopening the analysis", async ({ page }) => {
+    await reviewHarness(page);
+    await page.goto(`/de/review/${GAME_ID}`);
+    await startAnalysis(page);
+    const coach = page.getByRole("combobox", { name: "Coach-Modell" });
+    await expect(coach).toHaveValue("neural");
+    const paragraph = page.locator(".mobile-review-coach p");
+    await expect(paragraph).not.toBeEmpty();
+    await coach.selectOption("rules");
+    await expect(paragraph).toContainText("Eckstellung");
+    await page.reload();
+    await startAnalysis(page);
+    await expect(coach).toHaveValue("rules");
+    await expect(paragraph).toContainText("Eckstellung");
+  });
+
   test("a ten-move preview remains navigable and waits for later moves before opening the summary", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -311,6 +349,7 @@ export function registerReviewTests(authenticatedServer = false) {
       result: { ...result, moves: result.moves.slice(0, 10).map(move => ({ ...move, provisional: true })) },
       progress: { phase: "preview", completedMoves: 10, refinedMoves: 0, totalMoves: 60 } };
     await page.goto(`/de/review/${GAME_ID}`);
+    await startAnalysis(page);
     const player = page.locator("[data-review-player]");
     await expect(player.getByRole("navigation").getByRole("button")).toHaveCount(10);
     await player.getByRole("button", { name: "Zum Ende", exact: true }).click();

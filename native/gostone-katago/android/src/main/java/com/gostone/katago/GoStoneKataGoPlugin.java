@@ -427,7 +427,8 @@ public class GoStoneKataGoPlugin extends Plugin {
     }
 
     private int adaptiveVisits(int positionCount, int requestedVisits) {
-        int budgetedVisits = Math.max(PREVIEW_VISITS, TOTAL_VISIT_BUDGET / Math.max(1, positionCount));
+        int visitBudget = TOTAL_VISIT_BUDGET + Math.max(0, requestedVisits - 20) * 20;
+        int budgetedVisits = Math.max(PREVIEW_VISITS, visitBudget / Math.max(1, positionCount));
         return Math.max(PREVIEW_VISITS, Math.min(requestedVisits, budgetedVisits));
     }
 

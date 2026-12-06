@@ -10,7 +10,7 @@ import { useLearnProgress } from "./useLearnProgress";
 
 const Openings = lazy(async () => ({ default: (await import("./Openings")).Openings }));
 
-export function LearnSections() {
+export function LearnSections({ mobile = false }: { mobile?: boolean }) {
   const { locale } = useI18n();
   const { user } = useAuth();
   const [openings, setOpenings] = useState(false);
@@ -19,11 +19,16 @@ export function LearnSections() {
   const progress = useLearnProgress();
   const copy = openingsCopy(locale);
 
+  function selectSection(next: boolean) {
+    if (mobile && openings !== next) window.scrollTo({ top: 0, behavior: "instant" });
+    setOpenings(next);
+  }
+
   function handleTabKeys(event: KeyboardEvent<HTMLButtonElement>) {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     const next = event.key === "Home" ? false : event.key === "End" ? true : !openings;
-    setOpenings(next);
+    selectSection(next);
     tabs.current[Number(next)]?.focus();
   }
 
@@ -34,7 +39,7 @@ export function LearnSections() {
           <button key={index} type="button" id={`${id}-${index}`} aria-controls={`${id}-panel-${index}`}
             className="learn-section-tab" role="tab" aria-selected={Number(openings) === index}
             tabIndex={Number(openings) === index ? 0 : -1} ref={(node) => { tabs.current[index] = node; }}
-            onClick={() => setOpenings(Boolean(index))} onKeyDown={handleTabKeys}>{label}</button>
+            onClick={() => selectSection(Boolean(index))} onKeyDown={handleTabKeys}>{label}</button>
         ))}
       </div>
     </div>

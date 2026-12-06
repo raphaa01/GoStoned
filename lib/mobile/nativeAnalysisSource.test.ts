@@ -20,8 +20,8 @@ test("native review loads the game but never queues server-side KataGo analysis"
   const nativeBranch = review.slice(nativeStart, serverStart);
   assert.match(nativeBranch, /readGame<[^>]+>\(`\/api\/games\/\$\{gameId\}`/);
   assert.doesNotMatch(nativeBranch, /\/analysis/);
-  assert.match(nativeBranch, /runNativeKataGoAnalysis\(body\.game,[\s\S]*controller\.signal\)/);
+  assert.match(nativeBranch, /runNativeKataGoAnalysis\(body\.game,[\s\S]*controller\.signal, level\)/);
   assert.match(review, /analysis\.status === "running"\) && !result/);
   assert.match(nativeRuntime, /catch \(analysisError\)[\s\S]*buildProgressiveGameAnalysis[\s\S]*queuePersistence\(partial\)/);
-  assert.match(review, /if \(nativeAnalysis \|\| reauthenticate \|\| error\) return;[\s\S]*setInterval/);
+  assert.match(review, /if \(!reviewStarted \|\| nativeAnalysis \|\| reauthenticate \|\| error\) return;[\s\S]*setInterval/);
 });

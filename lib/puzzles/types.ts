@@ -72,6 +72,7 @@ export type PuzzleView = {
   viewportSize?: number;
   goal?: LocalizedText;
   targetStones?: Array<{ x: number; y: number }>;
+  puzzleRating?: number;
 };
 
 export type PuzzleHub = {
@@ -81,6 +82,7 @@ export type PuzzleHub = {
   expectedPerCategory: number;
   categoryCounts: Record<PuzzleCategory, number>;
   dailyCycleLength: number;
+  playerPuzzleRating?: number;
 };
 
 export type PuzzleAttemptResult = {
@@ -96,6 +98,8 @@ export type PuzzleAttemptResult = {
   displayLineIsComplete?: boolean;
   feedback: LocalizedText | null;
   solution: PuzzleSolution | null;
+  playerPuzzleRating?: number;
+  puzzleRating?: number;
 };
 
 export type PuzzleHint = {

@@ -44,6 +44,7 @@ export type ProfileResponse = {
   history?: RatingHistoryEntry[];
   recentGames?: RecentGame[];
   tournamentWins?: number;
+  playerPuzzleRating?: number;
 };
 
 function signedRating(value: number) {

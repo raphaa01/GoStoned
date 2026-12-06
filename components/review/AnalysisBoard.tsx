@@ -15,7 +15,9 @@ function point(size: BoardSize, move?: string) {
   }
 }
 
-export function AnalysisBoard({ board, size, playedMove, bestMove, label, bestMoveLabel }: { board: Board; size: BoardSize; playedMove?: string; bestMove?: string; label: string; bestMoveLabel: string }) {
+export function AnalysisBoard({ board, size, playedMove, bestMove, label, bestMoveLabel, mobile }: {
+  board: Board; size: BoardSize; playedMove?: string; bestMove?: string; label: string; bestMoveLabel: string; mobile?: boolean;
+}) {
   const stoneId = useId();
   const inset = 9;
   const end = 100 - inset;
@@ -26,17 +28,17 @@ export function AnalysisBoard({ board, size, playedMove, bestMove, label, bestMo
   const starPoints = boardPreviewStarPoints(size);
   const stoneRadius = spacing * .45;
   return (
-    <svg aria-label={label} className={styles.board} role="img" viewBox="0 0 100 100">
+    <svg aria-label={label} className={styles.board} data-mobile-board={mobile || undefined} role="img" viewBox="0 0 100 100">
       <defs>
         <radialGradient id={`${stoneId}-black`} cx="33%" cy="26%" r="73%">
-          <stop offset="0%" stopColor="color-mix(in srgb, var(--color-stone-black), white 19%)" />
-          <stop offset="57%" stopColor="var(--color-stone-black)" />
-          <stop offset="100%" stopColor="color-mix(in srgb, var(--color-stone-black), black 45%)" />
+          <stop offset="0%" stopColor={mobile ? "#666" : "color-mix(in srgb, var(--color-stone-black), white 19%)"} />
+          <stop offset={mobile ? "52%" : "57%"} stopColor={mobile ? "#232421" : "var(--color-stone-black)"} />
+          <stop offset="100%" stopColor={mobile ? "#050604" : "color-mix(in srgb, var(--color-stone-black), black 45%)"} />
         </radialGradient>
         <radialGradient id={`${stoneId}-white`} cx="33%" cy="26%" r="73%">
           <stop offset="0%" stopColor="white" />
-          <stop offset="64%" stopColor="var(--color-stone-white)" />
-          <stop offset="100%" stopColor="color-mix(in srgb, var(--color-stone-white), var(--color-board-line) 16%)" />
+          <stop offset={mobile ? "62%" : "64%"} stopColor={mobile ? "#e9e8e3" : "var(--color-stone-white)"} />
+          <stop offset="100%" stopColor={mobile ? "#b6b3ad" : "color-mix(in srgb, var(--color-stone-white), var(--color-board-line) 16%)"} />
         </radialGradient>
       </defs>
       <rect className={styles.boardWood} height="100" rx="2.3" width="100" />
@@ -53,7 +55,7 @@ export function AnalysisBoard({ board, size, playedMove, bestMove, label, bestMo
       ))}
       {board.flatMap((row, y) => row.map((stone, x) => stone ? (
         <circle className={styles.boardStone} cx={position(x)} cy={position(y)}
-          data-review-stone={`${x}:${y}`} fill={`url(#${stoneId}-${stone})`} key={`${x}:${y}`} r={stoneRadius} />
+          data-review-stone={`${x}:${y}`} data-color={stone} fill={`url(#${stoneId}-${stone})`} key={`${x}:${y}`} r={stoneRadius} />
       ) : null))}
       {best && (best.x !== played?.x || best.y !== played?.y) ? (
         <>
