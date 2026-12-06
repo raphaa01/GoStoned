@@ -98,6 +98,17 @@
 
 .colorStone[data-color="white"] { background: #faf9f2; }
 
+.personalRating { display: grid; gap: 2px; text-align: end; line-height: 1.2; }
+.personalRating small { color: var(--color-text-muted); }
+.personalRating strong { font-size: .9rem; font-variant-numeric: tabular-nums; }
+
+:global(html[data-mobile-app]) .hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+:global(html[data-mobile-app]) .positionMeta { padding: 10px 14px; }
+:global(html[data-mobile-app]) .turn { justify-content: flex-start; flex-wrap: wrap; gap: 6px 9px; }
+:global(html[data-mobile-app]) .colorStone { flex: 0 0 16px; }
+:global(html[data-mobile-app]) .puzzleCard { padding: 12px; }
+:global(html[data-mobile-app]) .boardColumn { padding-inline: 23px 4px; padding-block-end: 4px; }
+
 .hintButton {
   align-items: center;
   background: var(--color-surface);

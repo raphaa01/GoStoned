@@ -61,6 +61,93 @@ html[data-mobile-app="true"] .modal-backdrop {
 .mobile-auth-screen .auth-divider { margin-block: 8px; }
 .mobile-auth-screen .auth-switch { margin-top: 8px; }
 
+.mobile-home .home-stats { gap: 6px; }
+.mobile-home .home-stats > div { min-width: 0; padding: 11px 9px; }
+.mobile-home .home-puzzle-rating small { display: block; color: var(--mobile-muted); font-size: .72rem; }
+
+.mobile-leaderboard-screen .page-header { margin-block-end: 14px; }
+.mobile-leaderboard-screen .leaderboard-viewer { padding: 15px 16px; }
+.mobile-app-content .leaderboard-table tbody tr {
+  gap: 12px;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  padding: 4px 14px;
+}
+.mobile-app-content .leaderboard-table .rank { min-width: 0; }
+.mobile-app-content .leaderboard-player-stats { font-size: .72rem; }
+
+.mobile-review-screen [class*="hub"] { gap: 10px !important; }
+.mobile-review-screen [class*="hero"] h1 { font-size: clamp(32px, 9vw, 42px) !important; }
+.mobile-review-screen [class*="sectionHeading"] { margin-bottom: 4px !important; padding-bottom: 6px; }
+.mobile-review-screen [class*="gameRow"] { gap: 11px; margin-block: 0; padding: 12px 14px !important; }
+.mobile-review-screen [class*="gameRow"] > span:nth-child(2) strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mobile-review-screen [class*="gameRow"] small { font-size: .74rem; }
+.mobile-review-coach label { align-items: center; display: flex; flex-wrap: wrap; gap: 0 8px; justify-content: space-between; margin-block-start: 2px; }
+.mobile-review-coach label span { color: var(--color-ink-soft); font-weight: 650; }
+.mobile-review-coach select {
+  background: var(--color-canvas);
+  border: 1px solid var(--color-line);
+  border-radius: 7px;
+  color: var(--color-ink);
+  font: inherit;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 3px 6px;
+}
+
+.mobile-app-content .friends-hero { padding: 12px 16px !important; gap: 12px; }
+.mobile-app-content .friends-summary { text-align: end; }
+.mobile-app-content .friends-page :is(.player-search, .friends-card) { padding: 14px !important; }
+.mobile-app-content .friends-page .friend-row { padding-inline: 10px; }
+
+.mobile-profile-screen .profile-header { padding: 14px 16px !important; }
+.mobile-profile-screen .profile-performance .profile-metrics article {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  padding: 11px 14px !important;
+}
+.mobile-profile-screen .profile-metrics article > span:not(.rating-label) { font-size: .875rem; }
+.mobile-profile-screen .profile-metrics article > strong,
+.mobile-profile-screen .profile-metrics article .rating-label strong { font-size: 1rem; }
+.mobile-profile-screen .profile-metrics article:has(.recent-form) { grid-template-columns: 20px minmax(0, 1fr); }
+.mobile-profile-screen .profile-metrics article > .recent-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  grid-column: 2;
+  justify-self: start;
+  margin-block-start: 5px;
+}
+.mobile-profile-screen .recent-form .result-dot { height: 20px; width: 20px; }
+
+.mobile-app-content .tournament-rapid-heading,
+.mobile-app-content .tournaments .tournament-heading { padding: 15px 16px; }
+.mobile-app-content .tournaments .rapid-standings tr > :first-child { padding-inline-start: 12px; }
+.mobile-app-content .tournaments .rapid-standings tr > :last-child { padding-inline-end: 12px; }
+.mobile-app-content .tournaments .rapid-standings th[scope="row"] { overflow-wrap: anywhere; }
+
+.mobile-learn-screen .learn-section-nav {
+  background: var(--mobile-bg);
+  display: block;
+  padding: 4px 0 8px;
+  position: sticky;
+  top: var(--mobile-safe-top);
+  z-index: 8;
+}
+.mobile-learn-screen .learn-section-nav:has(+ [role="tabpanel"]:not([hidden]) .learn-player) { display: block; }
+.mobile-learn-screen .learn-section-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--mobile-border);
+  border-radius: 12px;
+  background: var(--mobile-surface);
+}
+.mobile-learn-screen .learn-section-tab { border: 0; border-radius: 8px; margin: 0; }
+.mobile-learn-screen .learn-section-tab[aria-selected="true"] { background: var(--mobile-selected); }
+.mobile-learn-screen .learn-player[data-board-step="true"] {
+  --lesson-viewport: calc(100dvh - var(--mobile-safe-top) - var(--mobile-safe-bottom) - var(--mobile-tab-height) - var(--mobile-dock-gap) - 78px);
+}
+
 @media (min-width: 760px) {
   .mobile-home > :is(.home-shortcuts, .mobile-friends-summary, .mobile-public-legal) { grid-column: 1 / -1; }
   .mobile-home > .home-section { align-content: start; }

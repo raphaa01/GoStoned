@@ -27,3 +27,19 @@ const de: typeof en = {
 export function getReviewExperienceCopy(locale: Locale): typeof en {
   return locale === "de" ? de : en;
 }
+
+export function getMobileReviewCopy(locale: Locale) {
+  return locale === "de" ? {
+    finalPosition: "Endstellung", strength: "Analysestärke", start: "Analyse starten",
+    quick: "Schnell", standard: "Standard", high: "Hoch",
+    quickHint: "Kurze Analyse der Schlüsselzüge.", standardHint: "Genauere Bewertung der Schlüsselzüge.",
+    highHint: "Tiefere Suche für Schlüsselzüge. Kann etwas länger dauern.",
+    coachModel: "Coach-Modell", rulesModel: "Regelbasiert", neuralModel: "GoStone Coach v5",
+  } : {
+    finalPosition: "Final position", strength: "Analysis strength", start: "Start analysis",
+    quick: "Quick", standard: "Standard", high: "High",
+    quickHint: "Quick analysis of key moves.", standardHint: "More precise evaluation of key moves.",
+    highHint: "Deeper search for key moves. This may take a little longer.",
+    coachModel: "Coach model", rulesModel: "Rule-based", neuralModel: "GoStone Coach v5",
+  };
+}

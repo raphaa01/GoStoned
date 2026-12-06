@@ -106,6 +106,13 @@ export function registerOpeningsTests(authenticate?: (page: Page, baseURL: strin
     await name(page, "Zu den Eröffnungen").click();
     await path.click();
     await expect(page.locator(".learn-route-node").first()).toBeVisible();
+    if (mobile) {
+      await page.evaluate(() => window.scrollTo({ top: 740, behavior: "instant" }));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(80);
+      const tabTop = await page.locator(".learn-section-nav").evaluate(nav => nav.getBoundingClientRect().top);
+      expect(tabTop).toBeGreaterThanOrEqual(0);
+      expect(tabTop).toBeLessThan(72);
+    }
     await path.press("ArrowRight");
     await expect(openings).toHaveAttribute("aria-selected", "true");
     await expect(name(page, "Joseki-Training")).toHaveCount(0);

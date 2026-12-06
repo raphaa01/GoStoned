@@ -9,6 +9,7 @@ import { useRouteResource } from "@/components/useRouteResource";
 import { readApi } from "@/lib/client/api";
 import { routeCacheKey } from "@/lib/client/routeCache";
 import { getMobileCopy } from "@/lib/i18n/mobile";
+import { puzzleRankLabel, puzzleRatingLabel } from "@/lib/puzzles/rating";
 import { getRecentGameRatingPresentation } from "@/lib/stats/ratingPresentation";
 
 function signed(value: number, locale: string) {
@@ -19,7 +20,7 @@ function changeClass(value: number) {
   return value > 0 ? "is-positive" : value < 0 ? "is-negative" : "";
 }
 
-export function HomeAccountOverview({ playerKey }: { playerKey: string }) {
+export function HomeAccountOverview({ playerKey, mobile = false }: { playerKey: string; mobile?: boolean }) {
   const { dictionary, href, locale } = useI18n();
   const copy = getMobileCopy(locale);
   const loadProfile = useCallback(() => fetch("/api/profile", { cache: "no-store" }).then(readApi<ProfileResponse>), []);
@@ -35,7 +36,9 @@ export function HomeAccountOverview({ playerKey }: { playerKey: string }) {
           <h2>{copy.statistics}</h2>
           <dl className="home-stats">
             <div><dt>{copy.rating}</dt><dd><RatingLabel locale={locale} preference={data.preferences.displayPreference === "both" ? "rating-primary" : data.preferences.displayPreference} rating={rating.rating} /></dd></div>
-            <div><dt>{copy.ratedGames}</dt><dd>{rating.ratedGameCount}</dd></div>
+            {mobile ? <div><dt>{puzzleRatingLabel(locale)}</dt><dd className="home-puzzle-rating">{data.playerPuzzleRating === undefined ? "—" : <>
+              {data.playerPuzzleRating} <small>{puzzleRankLabel(data.playerPuzzleRating, locale)}</small>
+            </>}</dd></div> : <div><dt>{copy.ratedGames}</dt><dd>{rating.ratedGameCount}</dd></div>}
             <div><dt>{copy.lastThirtyDays}</dt><dd className={changeClass(rating.ratingChange30Days)}>{signed(rating.ratingChange30Days, locale)}</dd></div>
           </dl>
         </section>

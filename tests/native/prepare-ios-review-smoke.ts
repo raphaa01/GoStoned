@@ -36,6 +36,7 @@ function runReview({ gameId, user, body }: { gameId: string; user: typeof USER; 
   window.addEventListener("error", event => fail(event.message));
   window.addEventListener("unhandledrejection", event => fail(event.reason));
   history.replaceState(null, "", `/review/${gameId}`);
+  let started = false;
   let actualAnalysis = false;
   bridge.nativePromise = async (plugin, method, options) => {
     if (plugin === "CapacitorHttp" && method === "request") {
@@ -62,6 +63,11 @@ function runReview({ gameId, user, body }: { gameId: string; user: typeof USER; 
   };
 
   const test = setInterval(() => {
+    const start = document.querySelector<HTMLButtonElement>("[data-review-start]");
+    if (!finished && !started && start) {
+      started = true;
+      start.click();
+    }
     if (finished || (!reopened && !actualAnalysis)) return;
     const moves = document.querySelectorAll("[data-review-player] nav button");
     if (moves.length !== 2) return;

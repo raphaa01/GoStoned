@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LoaderCircle, Pause, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { LearnTeacher } from "@/components/learn/LearnTeacher";
@@ -11,10 +11,11 @@ import { ApiRequestError, readApi } from "@/lib/client/api";
 import { assertResponseActor } from "@/lib/client/identityAuthority";
 import { localizedApiError } from "@/lib/i18n/dictionary";
 import { getMobileAnalysisCopy } from "@/lib/i18n/mobileAnalysis";
-import { getReviewExperienceCopy } from "@/lib/i18n/reviewExperience";
+import { getMobileReviewCopy, getReviewExperienceCopy } from "@/lib/i18n/reviewExperience";
 import { isKeyReviewMove, nextReviewMove, reviewPlayerSummary, REVIEW_CLASSIFICATIONS } from "@/lib/analysis/reviewSummary";
 import { EXPECTED_PLAYER_HEADER } from "@/lib/auth/playerBinding";
-import type { AnalysisJobView } from "@/lib/analysis/types";
+import type { AnalysisJobView, MoveAnalysis } from "@/lib/analysis/types";
+import { toGtpCoordinate } from "@/lib/analysis/coordinates";
 import {
   ANALYSIS_PRICE_OPTIONS,
   type AnalysisPriceOption,
@@ -26,7 +27,8 @@ import {
   reviewMoveComment,
 } from "@/lib/analysis/presentation";
 import { replayMoves } from "@/lib/game/goEngine";
-import type { GameState } from "@/lib/game/types";
+import type { Board, GameState } from "@/lib/game/types";
+import type { MobileReviewStrength } from "@/lib/mobile/katagoContract";
 import {
   preferNativeReviewResult,
   readNativeKataGoAnalysis,
@@ -41,17 +43,21 @@ import styles from "./review.module.css";
 type ResponseBody = { actor: string; game: GameState; analysis: AnalysisJobView | null };
 type PriceVoteResponse = { actor: string; monthlyPriceEur: AnalysisPriceOption | null };
 const REVIEW_MOVE_INTERVAL_MS = 160;
+const REVIEW_STRENGTHS = ["quick", "standard", "high"] as const;
+
+export type ReviewCoachProps = { game: GameState; move: MoveAnalysis; before: Board; after: Board; playing: boolean };
+type ReviewProps = { gameId: string; mobile?: boolean; Coach?: ComponentType<ReviewCoachProps> };
 
 function reviewSessionRejected(error: unknown): boolean {
   return error instanceof ApiRequestError && (error.status === 401 || error.code === "identity_changed");
 }
 
-export function AnalysisReview({ gameId }: { gameId: string }) {
+export function AnalysisReview(props: ReviewProps) {
   const { user } = useAuth();
-  return <PlayerAnalysisReview gameId={gameId} key={`${gameId}:${user?.playerKey ?? ""}`} />;
+  return <PlayerAnalysisReview {...props} key={`${props.gameId}:${user?.playerKey ?? ""}`} />;
 }
 
-function PlayerAnalysisReview({ gameId }: { gameId: string }) {
+function PlayerAnalysisReview({ gameId, mobile = false, Coach }: ReviewProps) {
   const { user, loading, error: sessionError, refresh } = useAuth();
   const playerKey = user?.playerKey;
   const requestController = useRef<AbortController | null>(null);
@@ -59,9 +65,12 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
   const copy = dictionary.analysisReview;
   const progressiveCopy = getMobileAnalysisCopy(locale);
   const experienceCopy = getReviewExperienceCopy(locale);
+  const mobileCopy = getMobileReviewCopy(locale);
   const router = useRouter();
   const timelineRef = useRef<HTMLElement | null>(null);
   const [showSummary, setShowSummary] = useState(false);
+  const [strength, setStrength] = useState<MobileReviewStrength>("quick");
+  const [reviewStarted, setReviewStarted] = useState(!mobile);
   const [game, setGame] = useState<GameState | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisJobView | null>(null);
   const [playback, setPlayback] = useState<{ move: number; target: number | null }>({ move: 1, target: null });
@@ -135,7 +144,7 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
     }
   }, [dictionary, supportPrice, supportPriceSaved, supportPriceSaving, playerKey]);
 
-  const load = useCallback(async (method: "GET" | "POST" | "OPEN" = "GET") => {
+  const load = useCallback(async (method: "GET" | "POST" | "OPEN" = "GET", level: MobileReviewStrength = "quick", reuse = false) => {
     if (!playerKey) return;
     requestController.current?.abort();
     const controller = new AbortController();
@@ -177,9 +186,15 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
           setError(null);
           return;
         }
-        const saved = method === "POST" ? null : await readNativeKataGoAnalysis(body.game);
+        if (mobile && method === "GET") {
+          setError(null);
+          return;
+        }
+        const saved = method === "POST" && !reuse ? null : await readNativeKataGoAnalysis(body.game, level);
         if (!isCurrent()) return;
-        if (method === "POST" || (method === "OPEN" && !saved)) {
+        const cachedAtRequestedStrength = saved?.result?.moves.length === body.game.moves.length
+          && (level === "quick" || saved.localRefinementComplete);
+        if ((method === "POST" && !cachedAtRequestedStrength) || (method === "OPEN" && !saved)) {
           starting = true;
           setRequesting(true);
           const pendingAt = new Date().toISOString();
@@ -199,7 +214,7 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
             if (isCurrent()) setAnalysis(previous => ({ ...value,
               result: preferNativeReviewResult(previous?.result ?? null, value.result),
             }));
-          }, controller.signal);
+          }, controller.signal, level);
           if (!isCurrent()) return;
           setAnalysis(previous => ({ ...next,
             result: preferNativeReviewResult(previous?.result ?? null, next.result),
@@ -241,11 +256,9 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
         setError(null);
         setReauthenticate(true);
       } else {
-        if (nativeAnalysis) {
-          setAnalysis(previous => previous?.result && previous.status === "running"
-            ? { ...previous, status: "completed", progress: undefined }
-            : previous);
-        }
+        if (nativeAnalysis) setAnalysis(previous => previous?.status === "running"
+          ? { ...previous, status: previous.result ? "completed" : "failed", progress: undefined }
+          : previous);
         setError(requestError instanceof ApiRequestError && requestError.code === "analysis_game_active"
           ? progressiveCopy.activeGame
           : localizedApiError(dictionary, requestError, copy.failed));
@@ -254,23 +267,30 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
       if (isCurrent()) setRequesting(false);
       controller.abort();
     }
-  }, [copy.failed, dictionary, gameId, loadSupportPrice, nativeAnalysis, playerKey, progressiveCopy.activeGame, refresh, selectMove]);
+  }, [copy.failed, dictionary, gameId, loadSupportPrice, mobile, nativeAnalysis, playerKey, progressiveCopy.activeGame, refresh, selectMove]);
+
+  const openReview = () => void load(mobile && !reviewStarted ? "GET" : "OPEN", strength);
+  const startReview = () => {
+    setReviewStarted(true);
+    if (nativeAnalysis || !analysis || analysis.status === "failed") void load("POST", strength, nativeAnalysis);
+  };
+  const retryReview = () => void load(nativeAnalysis || analysis?.status === "failed" ? "POST" : "OPEN", strength);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void load("OPEN"), 0);
+    const timer = window.setTimeout(() => void load(mobile ? "GET" : "OPEN"), 0);
     return () => {
       window.clearTimeout(timer);
       requestController.current?.abort();
     };
-  }, [load]);
+  }, [load, mobile]);
   useEffect(() => {
-    if (nativeAnalysis || reauthenticate || error) return;
+    if (!reviewStarted || nativeAnalysis || reauthenticate || error) return;
     if (analysis?.status !== "queued" && analysis?.status !== "running") return;
     const timer = window.setInterval(() => {
       if (!requestController.current || requestController.current.signal.aborted) void load();
     }, 2_500);
     return () => window.clearInterval(timer);
-  }, [analysis?.status, error, load, nativeAnalysis, reauthenticate]);
+  }, [analysis?.status, error, load, nativeAnalysis, reauthenticate, reviewStarted]);
 
   const result = analysis?.result ?? null;
   const availableMoves = result?.moves.length ?? 0;
@@ -285,7 +305,7 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
     winrateAfter: result.moves[0].winrateBefore, scoreLeadAfter: result.moves[0].scoreLeadBefore } : null);
   const winrates = evaluation ? fixedColorWinrates(evaluation) : null;
   const scoreLead = evaluation ? fixedColorScoreLead(evaluation) : null;
-  const comment = current && boardBefore && game ? reviewMoveComment(current, boardBefore, game.boardSize, locale) : null;
+  const comment = !mobile && current && boardBefore && game ? reviewMoveComment(current, boardBefore, game.boardSize, locale) : null;
   const coachTone = current?.classification === "mistake" || current?.classification === "blunder" ? "correction"
     : current?.classification === "brilliant" ? "success" : "neutral";
   const atLastAvailableMove = selectedMove >= availableMoves;
@@ -334,7 +354,7 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
       - strip.getBoundingClientRect().left - (strip.clientWidth - active.clientWidth) / 2, behavior: "instant" });
   }, [selectedMove, result?.moves.length, showSummary]);
   useEffect(() => {
-    if (!availableMoves || showSummary) return;
+    if (!reviewStarted || !availableMoves || showSummary) return;
     const handleKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || (event.target instanceof HTMLElement
         && event.target.closest("input, textarea, select, [contenteditable], .web-navigation"))) return;
@@ -345,13 +365,15 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [availableMoves, selectMove, showSummary]);
+  }, [availableMoves, reviewStarted, selectMove, showSummary]);
   const quotaReset = quotaRetryAt
     ? new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(quotaRetryAt)
     : null;
   const loginPath = href(`/login?returnTo=${encodeURIComponent(safeAccountReturnPath(`/review/${gameId}`) ?? "/review")}`);
+  const finalMove = game?.moves.at(-1);
+  const strengthHint = mobileCopy[`${strength}Hint`];
   return (
-    <main className={`${styles.reviewWorkspace} review-workspace`} id="main-content" tabIndex={-1}>
+    <main className={`${styles.reviewWorkspace} review-workspace`} data-mobile-review={mobile || undefined} id="main-content" tabIndex={-1}>
       <header className={styles.reviewHeader}>
         <button aria-label={experienceCopy.back} onClick={exitReview} type="button"><ArrowLeft size={22} /></button>
         <h1>{showSummary ? experienceCopy.summary : experienceCopy.title}</h1>
@@ -373,19 +395,46 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
           <p role="status">{copy.signIn}</p>
           <Link className="button button--primary" href={loginPath}>{dictionary.auth.login}</Link>
           {reauthenticate && user ? <button className="button button--secondary" disabled={requesting}
-            onClick={() => void load("OPEN")} type="button">{copy.retry}</button> : null}
+            onClick={openReview} type="button">{copy.retry}</button> : null}
         </div>
       ) : error && !game ? (
-        <div className={styles.reviewStatus}><p role="alert">{error}</p><button className="button button--primary" onClick={() => void load("OPEN")} type="button">{copy.retry}</button></div>
+        <div className={styles.reviewStatus}><p role="alert">{error}</p><button className="button button--primary" onClick={openReview} type="button">{copy.retry}</button></div>
       ) : !game || !board ? (
         <div className={styles.reviewStatus}><LoaderCircle className={styles.spin} />…</div>
+      ) : mobile && !reviewStarted ? (
+        <section className={styles.reviewSetup} aria-labelledby="review-final-position">
+          <div className={styles.setupHeading}>
+            <h2 id="review-final-position">{mobileCopy.finalPosition}</h2>
+            <p>{game.blackPlayerName} · {game.whitePlayerName}{game.result ? ` · ${game.result}` : ""}</p>
+            {error ? <p role="alert">{error}</p> : null}
+          </div>
+          <div className={styles.boardPanel}>
+            <AnalysisBoard board={game.board} size={game.boardSize} label={mobileCopy.finalPosition}
+              bestMoveLabel={progressiveCopy.bestMove}
+              playedMove={finalMove ? toGtpCoordinate(game.boardSize, finalMove) : undefined} mobile />
+          </div>
+          <div className={styles.setupActions}>
+            {nativeAnalysis && game.moves.length > 0 ? (
+              <fieldset className={styles.strength}>
+                <legend>{mobileCopy.strength}</legend>
+                <div>{REVIEW_STRENGTHS.map(level => (
+                  <label key={level}><input name="analysis-strength" type="radio" value={level}
+                    checked={strength === level} onChange={() => setStrength(level)} /><span>{mobileCopy[level]}</span></label>
+                ))}</div>
+                <small>{strengthHint}</small>
+              </fieldset>
+            ) : null}
+            {game.moves.length ? <button className="button button--primary" data-review-start onClick={startReview} type="button">{mobileCopy.start}</button>
+              : <p>{progressiveCopy.noMoves}</p>}
+          </div>
+        </section>
       ) : error && (!nativeAnalysis || !result) ? (
         <section className={styles.reviewStatus}>
           <p role="alert">{error}</p>
           <button
             className="button button--primary"
             disabled={requesting}
-            onClick={() => void load(nativeAnalysis || analysis?.status === "failed" ? "POST" : "OPEN")}
+            onClick={retryReview}
             type="button"
           >
             {requesting ? <LoaderCircle className={styles.spin} size={17} /> : <RotateCcw size={17} />}
@@ -432,7 +481,7 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
       ) : (analysis.status === "queued" || analysis.status === "running") && !result ? (
         <section className={styles.reviewStatus}><LoaderCircle className={styles.spin} size={38} /><h1>{analysis.status === "queued" ? copy.queued : copy.running}</h1><p className={styles.analysisNote}>{copy.runningNote}</p></section>
       ) : analysis.status === "failed" ? (
-        <section className={styles.reviewStatus}><h1>{copy.failed}</h1><p>{analysis.errorCode}</p><button className="button button--primary" onClick={() => void load("POST")} type="button"><RotateCcw size={17} /> {copy.retry}</button></section>
+          <section className={styles.reviewStatus}><h1>{copy.failed}</h1><p>{analysis.errorCode}</p><button className="button button--primary" onClick={() => void load("POST", strength)} type="button"><RotateCcw size={17} /> {copy.retry}</button></section>
       ) : result && boardBefore && winrates && scoreLead ? (
         showSummary && summaries ? (
           <div className={styles.summaryPage} data-review-summary>
@@ -458,15 +507,16 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
                 </div>
               ))}
             </section>
-            <p className={styles.summaryNote} role={error ? "alert" : undefined}>{error ?? game.result}{preliminary ? ` · ${experienceCopy.partial
+            <p className={styles.summaryNote} role={error ? "alert" : undefined}>{error ?? game.result}{preliminary ? ` · ${(mobile ? experienceCopy.reviewed : experienceCopy.partial)
               .replace("{done}", String(result.moves.length)).replace("{total}", String(game.moveCount))}` : ""}</p>
             <div className={styles.summaryActions}>
               <button onClick={() => setShowSummary(false)} type="button">{experienceCopy.returnToAnalysis}</button>
-              {nativeAnalysis && analysis.status === "completed" && (error || result.moves.length < game.moveCount) ? (
+              {nativeAnalysis && analysis.status === "completed" && (error || result.moves.length < game.moveCount
+                || (strength !== "quick" && analysis.localRefinementComplete === false)) ? (
                 <button onClick={() => {
                   setShowSummary(false);
                   selectMove(1);
-                  void load("POST");
+                  void load("POST", strength);
                 }} type="button">{copy.retry}</button>
               ) : null}
               <button className={styles.nextMove} onClick={exitReview} type="button">{experienceCopy.done}</button>
@@ -482,29 +532,30 @@ function PlayerAnalysisReview({ gameId }: { gameId: string }) {
               </div>
               <div aria-hidden="true" className={styles.winrateBar}><span style={{ width: `${winrates.black * 100}%` }} /></div>
             </section>
-            <section className={styles.moveAssessment} aria-busy={playingMoves} aria-live="polite">
+            <section className={styles.moveAssessment} aria-busy={playingMoves} aria-live={mobile ? undefined : "polite"}>
               <LearnTeacher tone={coachTone}>
                 <div className={styles.assessmentHeading}>
                   <span className={current?.classification ? styles[current.classification] : undefined}>{current?.classification
                     ? copy.classifications[current.classification] : current ? progressiveCopy.preview : experienceCopy.initial}</span>
                   {current ? <strong>{current.moveNumber}. {current.playedMove}</strong> : null}
                 </div>
-                {current && (current.provisional || (current.bestMove && current.bestMove !== current.playedMove)) ? (
+                {current && ((!mobile && current.provisional) || (current.bestMove && current.bestMove !== current.playedMove)) ? (
                   <div className={styles.assessmentDetails}>
-                    {current.provisional ? <small>{experienceCopy.preliminary}</small> : null}
+                    {!mobile && current.provisional ? <small>{experienceCopy.preliminary}</small> : null}
                     {current.bestMove && current.bestMove !== current.playedMove
                       ? <small>{progressiveCopy.bestMove}: {current.bestMove}</small> : null}
                   </div>
                 ) : null}
                 {error ? (
-                  <p role="alert">{error} <button className={styles.retryInline} disabled={requesting} onClick={() => void load("POST")} type="button">{copy.retry}</button></p>
+                  <p role="alert">{error} <button className={styles.retryInline} disabled={requesting} onClick={() => void load("POST", strength)} type="button">{copy.retry}</button></p>
                 ) : comment ? (
                   <p><b>{comment.generated ? experienceCopy.coach : experienceCopy.gameComment}</b> {comment.text}</p>
                 ) : null}
+                {Coach && current ? <Suspense fallback={null}><Coach game={game} move={current} before={boardBefore} after={board} playing={playingMoves} /></Suspense> : null}
               </LearnTeacher>
             </section>
             <section className={styles.boardPanel}>
-              <AnalysisBoard board={board} bestMove={current?.bestMove ?? undefined} bestMoveLabel={progressiveCopy.bestMove} label={copy.boardLabel.replaceAll("{size}", String(game.boardSize))} playedMove={current?.playedMove} size={game.boardSize} />
+              <AnalysisBoard board={board} bestMove={current?.bestMove ?? undefined} bestMoveLabel={progressiveCopy.bestMove} label={copy.boardLabel.replaceAll("{size}", String(game.boardSize))} playedMove={current?.playedMove} size={game.boardSize} mobile={mobile} />
             </section>
             <div className={styles.moveTimeline}>
               <button aria-label={copy.previous} disabled={selectedMove <= 0} onClick={() => selectMove(move => Math.max(0, move - 1))} type="button"><ChevronLeft size={20} /></button>

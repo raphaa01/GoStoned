@@ -14,6 +14,13 @@ export const MOBILE_KATAGO = Object.freeze({
   maximumVisitsPerTurn: 80,
 });
 
+export const MOBILE_REVIEW_VISITS = {
+  quick: MOBILE_KATAGO.defaultVisitsPerTurn,
+  standard: 40,
+  high: 70,
+} as const;
+export type MobileReviewStrength = keyof typeof MOBILE_REVIEW_VISITS;
+
 export type MobileKataGoThermalState = "nominal" | "fair" | "serious" | "critical";
 
 export type MobileKataGoProgress = Readonly<{

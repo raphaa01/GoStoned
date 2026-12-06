@@ -44,6 +44,7 @@ const currentSnapshot: ProductionSchemaSnapshot = {
   learnProgressRls: true,
   learnProgressWritable: true,
   openingProgressReady: true,
+  puzzleEloReady: true,
   analysisPriceVoteConstraint:
     "CHECK ((monthly_price_eur = ANY (ARRAY[3, 5, 8, 12])))",
   analysisPriceVotePrimary: "PRIMARY KEY (user_id)",
@@ -86,6 +87,10 @@ test("rejects missing or invalid analysis price-vote storage before deployment",
   }), /allowed values/);
   assert.match(productionPreflight, /analysis_price_vote_constraint/);
   assert.match(productionPreflight, /analysis_price_vote_writable/);
+});
+
+test("rejects missing or inaccessible puzzle Elo storage before deployment", () => {
+  assert.throws(() => validateProductionSchemaContract({ ...currentSnapshot, puzzleEloReady: false }), /migration 064/);
 });
 
 test("rejects the old Chinese-only queue profile constraint", () => {

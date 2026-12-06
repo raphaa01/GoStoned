@@ -507,7 +507,8 @@ public class GoStoneKataGoPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func startQualityPass(_ job: ActiveAnalysis) throws {
         job.qualityTurns = importantTurns(job.bestTurns, moveCount: max(0, job.totalTurns - 1))
-        let budgetedVisits = max(previewVisits, totalVisitBudget / max(1, job.qualityTurns.count))
+        let visitBudget = totalVisitBudget + max(0, job.requestedVisits - 20) * 20
+        let budgetedVisits = max(previewVisits, visitBudget / max(1, job.qualityTurns.count))
         job.qualityVisits = max(previewVisits, min(job.requestedVisits, budgetedVisits))
         guard !job.qualityTurns.isEmpty, job.qualityVisits > previewVisits else {
             resolve(job, visits: previewVisits, complete: true)
