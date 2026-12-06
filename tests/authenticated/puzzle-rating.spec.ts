@@ -1,24 +1,30 @@
 import { expect, test } from "@playwright/test";
 import { EXPECTED_PLAYER_HEADER } from "../../lib/auth/playerBinding";
+import { registerAccount } from "../../lib/auth/accountService";
 import { SESSION_COOKIE } from "../../lib/auth/session";
+import { closePool, getPool } from "../../lib/db";
+import { getDatabaseUrl, isUnambiguousLocalDatabase } from "../../lib/env";
 import { dailyImportedPuzzle } from "../../lib/puzzles/importedCatalog";
 import { INITIAL_PUZZLE_RATING } from "../../lib/puzzles/rating";
 import type { PuzzleAttemptResult, PuzzleHub } from "../../lib/puzzles/types";
+import { assertSmokeDatabaseIdentity } from "../../lib/smokeDatabase";
 
-test("daily and practice share one puzzle Elo result per account, even when solved concurrently", async ({ request }) => {
+test("daily and practice share one puzzle Elo result per account, even when solved concurrently", async ({ request, baseURL }) => {
+  expect(baseURL && new URL(baseURL).hostname).toBe("127.0.0.1");
+  expect(isUnambiguousLocalDatabase(getDatabaseUrl())).toBe(true);
   const suffix = crypto.randomUUID().slice(0, 8);
-  const registration = await request.post("/api/auth/register", {
-    headers: { "x-gostone-community-rules": "2026-10-30" },
-    data: {
-      username: `puzzle_${suffix}`, email: `puzzle_${suffix}@example.test`, password: crypto.randomUUID(),
-      startingStrength: "unspecified", knownRank: null, boardPlacement: "direct",
-    },
-  });
-  expect(registration.status()).toBe(201);
-  const { user } = await registration.json();
-  const session = registration.headers()["set-cookie"]?.split(";")[0];
-  if (!session?.startsWith(`${SESSION_COOKIE}=`)) throw new Error("Missing session cookie from local registration.");
-  const headers = { [EXPECTED_PLAYER_HEADER]: user.playerKey, Cookie: session };
+  // Use the isolated database fixture, leaving the server's IP rate limit
+  // available for the registration calls made by the other suites.
+  let account: Awaited<ReturnType<typeof registerAccount>>;
+  try {
+    await assertSmokeDatabaseIdentity(getPool());
+    account = await registerAccount(`puzzle_${suffix}`, crypto.randomUUID(),
+      `puzzle_${suffix}@example.test`, undefined, "direct", true);
+  } finally {
+    await closePool();
+  }
+  const { user, token } = account;
+  const headers = { [EXPECTED_PLAYER_HEADER]: user.playerKey, Cookie: `${SESSION_COOKIE}=${token}` };
 
   async function hub(mode: "daily" | "practice"): Promise<PuzzleHub> {
     const response = await request.get(`/api/puzzles?mode=${mode}`, { headers });
