@@ -8,6 +8,7 @@ import { getDatabaseUrl, isUnambiguousLocalDatabase } from "../lib/env";
 import { assertSmokeDatabaseIdentity } from "../lib/smokeDatabase";
 import { attemptImportedPuzzle, readImportedPuzzleHint, readImportedPuzzleHub } from "../lib/puzzles/importedService";
 import { IMPORTED_PUZZLES, IMPORTED_CATALOG_VERSION, dailyImportedPuzzle } from "../lib/puzzles/importedCatalog";
+import { INITIAL_PUZZLE_RATING } from "../lib/puzzles/rating";
 
 async function verifyProductionConstraintRepair(player: string) {
   const pool = getPool();
@@ -38,14 +39,17 @@ async function verifyProductionConstraintRepair(player: string) {
 async function main() {
   assert.ok(isUnambiguousLocalDatabase(getDatabaseUrl()), "Imported puzzle smoke requires a local test database.");
   await assertSmokeDatabaseIdentity(getPool());
-  const player = `user:${randomUUID()}`;
-  await verifyProductionConstraintRepair(player);
-  const archivedBefore = await query<{count:string}>("SELECT count(*)::text AS count FROM puzzles WHERE engine_version <> $1", [IMPORTED_CATALOG_VERSION]);
+  const username = `puzzle_${randomUUID().slice(0, 8)}`;
+  const { rows: [{ id }] } = await query<{ id: string }>("INSERT INTO users (username, email) VALUES ($1, $2) RETURNING id", [username, `${username}@example.test`]);
+  const player = `user:${id}`;
   try {
+    await verifyProductionConstraintRepair(player);
+    const archivedBefore = await query<{count:string}>("SELECT count(*)::text AS count FROM puzzles WHERE engine_version <> $1", [IMPORTED_CATALOG_VERSION]);
     const hub = await readImportedPuzzleHub(player, "practice");
     assert.equal(hub.puzzles.length, 61);
     assert.ok(hub.puzzles.every((puzzle)=>puzzle.solution === null && puzzle.variationProgress.length === 0));
-    assert.equal(hub.puzzles[0].rankKyu, 30);
+    assert.equal(hub.playerPuzzleRating, INITIAL_PUZZLE_RATING);
+    assert.equal(hub.puzzles[0].puzzleRating, INITIAL_PUZZLE_RATING);
     const secondHub = await readImportedPuzzleHub(player, "practice");
     assert.deepEqual(secondHub,hub,"catalog initialization is idempotent");
     const puzzle = IMPORTED_PUZZLES.find((candidate)=>candidate.paths[1].line.length === 6 && candidate.paths[1].line.some((ply)=>ply.move==="pass" && ply.color===candidate.toPlay))!;
@@ -68,6 +72,7 @@ async function main() {
       assert.equal(result.outcome, beforePass ? "retry" : "continue");
       if (beforePass) {
         assert.deepEqual(result.displayLine, wrong);
+        assert.ok(result.playerPuzzleRating! < INITIAL_PUZZLE_RATING);
         break;
       }
     }
@@ -100,6 +105,9 @@ async function main() {
     const archivedAfter=await query<{count:string}>("SELECT count(*)::text AS count FROM puzzles WHERE engine_version <> $1", [IMPORTED_CATALOG_VERSION]);
     assert.deepEqual(archivedAfter.rows,archivedBefore.rows,"legacy puzzles are preserved");
     console.log("Imported puzzles: production constraint repair, 61 practice entries, independent daily progress, answer privacy, branches, undo, revisions, persistence and player isolation passed.");
-  } finally { await query("DELETE FROM puzzle_attempts WHERE player_key=$1",[player]); }
+  } finally {
+    await query("DELETE FROM puzzle_attempts WHERE player_key=$1", [player]);
+    await query("DELETE FROM users WHERE id=$1", [id]);
+  }
 }
 main().catch((error:unknown)=>{console.error(error instanceof Error?error.message:error);process.exitCode=1;}).finally(closePool);

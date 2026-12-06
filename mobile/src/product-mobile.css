@@ -101,10 +101,12 @@ html[data-mobile-app="true"] .modal-backdrop {
 
 .mobile-profile-screen .profile-header { padding: 14px 16px !important; }
 .mobile-profile-screen .profile-performance .profile-metrics article {
+  column-gap: 9px;
   grid-template-columns: 20px minmax(0, 1fr) auto;
   padding: 11px 14px !important;
 }
 .mobile-profile-screen .profile-metrics article > span:not(.rating-label) { font-size: .875rem; }
+.mobile-profile-screen .profile-metrics article > :is(strong, .rating-label) { grid-column: 3; grid-row: 1; justify-self: end; }
 .mobile-profile-screen .profile-metrics article > strong,
 .mobile-profile-screen .profile-metrics article .rating-label strong { font-size: 1rem; }
 .mobile-profile-screen .profile-metrics article:has(.recent-form) { grid-template-columns: 20px minmax(0, 1fr); }
@@ -113,7 +115,10 @@ html[data-mobile-app="true"] .modal-backdrop {
   flex-wrap: wrap;
   gap: 4px;
   grid-column: 2;
+  grid-row: 2;
+  justify-content: flex-start;
   justify-self: start;
+  max-width: 100%;
   margin-block-start: 5px;
 }
 .mobile-profile-screen .recent-form .result-dot { height: 20px; width: 20px; }
