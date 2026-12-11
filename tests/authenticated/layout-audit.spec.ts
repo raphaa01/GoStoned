@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
-import { installHarness, USER } from "../shared/boardDesignHarness";
+import { GAME_ID, installHarness, USER } from "../shared/boardDesignHarness";
 import { installLearningFixture } from "../shared/betaFixHarness";
 import { contrast } from "../shared/gameReadabilityHarness";
 
@@ -16,17 +16,38 @@ for (const theme of ["light", "dark"]) test(`authenticated website layout audit 
   expect(registered.status()).toBe(201);
   await installHarness(page);
   await installLearningFixture(page);
+  const recentGames = Array.from({ length: 10 }, (_, index) => ({
+    gameId: `${GAME_ID.slice(0, -1)}${index}`, boardSize: 9, timeControl: "blitz", opponentName: `Player ${index}`,
+    result: index % 2 ? "loss" : "win", gameResult: "B+R", rated: true, ratingChange: index % 2 ? -9 : 20,
+    ratingBefore: 900, ratingAfter: 920, moveCount: 42, finishedAt: new Date().toISOString(),
+  }));
+  await page.route("**/api/profile", route => route.fulfill({ json: {
+    ok: true, rating: { rating: 473, highestRating: 990, ratedGameCount: 46, ratingChange30Days: 113 },
+    preferences: { displayPreference: "both" }, recentGames, history: [], tournamentWins: 2, playerPuzzleRating: 1510,
+  } }));
   await page.route("**/api/friends", route => route.fulfill({ json: { ok: true, actor: USER.playerKey,
     dashboard: { friends: [], requests: [], invites: [] } } }));
   await page.addInitScript(value => localStorage.setItem("gostone.theme.v1", value), theme);
   await mkdir(".cache/visual-audit", { recursive: true });
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
+  await page.goto("/de");
+  await expect(page.locator(".home-puzzle-rating")).toHaveText("1510 20. Kyu");
   for (const route of ["profile", "profile/settings", "friends", "learn", "learn/ai", "review"]) {
     await page.goto(`/de/${route}`);
     await expect(page).toHaveURL(new RegExp(`/de/${route}$`));
     await expect(page.locator("main h1").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), route).toBe(true);
+    if (route === "profile") {
+      const results = page.locator(".profile-metrics .recent-form");
+      await expect(results.locator(".result-dot")).toHaveCount(recentGames.length);
+      expect(await results.evaluate(element => {
+        const label = element.previousElementSibling!.getBoundingClientRect();
+        const dots = element.getBoundingClientRect();
+        const card = element.closest("article")!.getBoundingClientRect();
+        return dots.top >= label.bottom && dots.right <= card.right - 8;
+      })).toBe(true);
+    }
     if (route === "learn") {
       await expect(page.locator(".learn-route-node").first()).toBeVisible();
       expect(await page.locator(".learn-route-node, .learn-route-node__copy").evaluateAll(elements => elements.filter(element => {

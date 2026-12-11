@@ -20,7 +20,7 @@ function changeClass(value: number) {
   return value > 0 ? "is-positive" : value < 0 ? "is-negative" : "";
 }
 
-export function HomeAccountOverview({ playerKey, mobile = false }: { playerKey: string; mobile?: boolean }) {
+export function HomeAccountOverview({ playerKey }: { playerKey: string }) {
   const { dictionary, href, locale } = useI18n();
   const copy = getMobileCopy(locale);
   const loadProfile = useCallback(() => fetch("/api/profile", { cache: "no-store" }).then(readApi<ProfileResponse>), []);
@@ -36,9 +36,9 @@ export function HomeAccountOverview({ playerKey, mobile = false }: { playerKey: 
           <h2>{copy.statistics}</h2>
           <dl className="home-stats">
             <div><dt>{copy.rating}</dt><dd><RatingLabel locale={locale} preference={data.preferences.displayPreference === "both" ? "rating-primary" : data.preferences.displayPreference} rating={rating.rating} /></dd></div>
-            {mobile ? <div><dt>{puzzleRatingLabel(locale)}</dt><dd className="home-puzzle-rating">{data.playerPuzzleRating === undefined ? "—" : <>
+            <div><dt>{puzzleRatingLabel(locale)}</dt><dd className="home-puzzle-rating">{data.playerPuzzleRating === undefined ? "—" : <>
               {data.playerPuzzleRating} <small>{puzzleRankLabel(data.playerPuzzleRating, locale)}</small>
-            </>}</dd></div> : <div><dt>{copy.ratedGames}</dt><dd>{rating.ratedGameCount}</dd></div>}
+            </>}</dd></div>
             <div><dt>{copy.lastThirtyDays}</dt><dd className={changeClass(rating.ratingChange30Days)}>{signed(rating.ratingChange30Days, locale)}</dd></div>
           </dl>
         </section>

@@ -3,6 +3,7 @@
   --web-header-height: 82px;
   --web-card-radius: 14px;
   --web-row-radius: 9px;
+  --learn-section-sticky-top: var(--web-header-height);
   min-height: 100dvh;
 }
 
@@ -123,6 +124,9 @@
   border-radius: var(--web-row-radius);
 }
 
+.web-site .home-stats > div { min-width: 0; padding: 12px clamp(10px, 2vw, 18px); }
+.web-site .home-puzzle-rating small { color: var(--color-text-muted); display: block; font-size: .75rem; }
+
 .profile-header {
   align-items: center;
   background: var(--color-surface);
@@ -133,7 +137,7 @@
   gap: 12px;
   justify-content: space-between;
   min-height: 0;
-  padding: clamp(12px, 3vw, 24px);
+  padding: clamp(14px, 3vw, 24px);
 }
 
 .profile-header__primary {
@@ -147,6 +151,7 @@
 .profile-header__identity h1 {
   font-size: clamp(21px, 4vw, 38px);
   margin: 0;
+  overflow-wrap: anywhere;
 }
 .profile-header__handle { overflow-wrap: anywhere; }
 .profile-header__actions { flex: 0 0 auto; }
@@ -159,6 +164,18 @@
   border-radius: var(--web-row-radius);
   padding-inline: clamp(10px, 2vw, 20px);
 }
+.web-site .profile-performance .profile-metrics article { min-width: 0; padding: 14px clamp(12px, 2vw, 20px); }
+.web-site .profile-metrics article > span:not(.rating-label) { font-size: .875rem; overflow-wrap: anywhere; }
+.web-site .profile-metrics article > strong,
+.web-site .profile-metrics article .rating-label strong { font-size: 1.0625rem; }
+.web-site .profile-metrics .recent-form {
+  gap: 4px;
+  grid-column: 1 / -1;
+  grid-row: auto;
+  justify-content: flex-start;
+  max-width: 100%;
+}
+.web-site .profile-metrics .result-dot { flex: 0 0 21px; }
 .profile-history { border: 0; }
 .profile-history__list { display: grid; gap: 6px; }
 
@@ -173,35 +190,62 @@
   background: var(--color-moss-soft);
 }
 
-.friends-page :is(.player-search, .friends-card) {
+.friends-page :is(.friends-hero, .player-search, .friends-card) {
   background: var(--color-surface);
   border: 0;
   border-radius: var(--web-card-radius);
   padding: clamp(12px, 2vw, 20px);
 }
+.web-site .friends-hero { gap: 12px 20px; min-height: 0; margin-bottom: 0; padding: clamp(14px, 2vw, 24px); }
+.web-site .friends-hero h1 { margin: 0; }
+.web-site .friends-summary { min-width: 0; padding: 6px 12px; }
 .friends-page :is(.friends-card > header, .friends-empty) { border: 0; }
+.web-site .friends-card > header h2 { font-family: inherit; font-size: clamp(17px, 2.4vw, 24px); }
 .friends-page :is(.friend-row, .friend-request, .game-invite) {
   background: var(--color-canvas-deep);
   border: 0;
   border-radius: var(--web-row-radius);
   margin-top: 5px;
+  padding-inline: clamp(10px, 2vw, 16px);
 }
+.web-site .friend-row__identity { min-width: 0; }
+
+.web-site .page-header:has(+ .leaderboard-card) { margin-bottom: clamp(18px, 3vw, 34px); }
+.web-site .leaderboard-viewer {
+  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--web-card-radius);
+  gap: 8px 16px;
+  padding: clamp(14px, 2.4vw, 22px);
+}
+.web-site .leaderboard-viewer__identity { min-width: 0; overflow-wrap: anywhere; }
 
 .leaderboard-title,
 .leaderboard-table { border: 0; }
 .leaderboard-table table { border-collapse: separate; border-spacing: 0 5px; }
-.leaderboard-table :is(th, td) { border: 0; }
+.web-site .leaderboard-table :is(th, td) { border: 0; padding: 12px clamp(10px, 1.5vw, 18px); }
 .leaderboard-table tbody tr { background: var(--color-surface); }
-.leaderboard-table tbody tr > :first-child {
+.web-site .leaderboard-table tbody tr > :first-child {
   border-start-start-radius: var(--web-row-radius);
   border-end-start-radius: var(--web-row-radius);
-  padding-inline-start: 12px;
+  padding-inline-start: clamp(13px, 2vw, 22px);
 }
-.leaderboard-table tbody tr > :last-child {
+.web-site .leaderboard-table tbody tr > :last-child {
   border-start-end-radius: var(--web-row-radius);
   border-end-end-radius: var(--web-row-radius);
-  padding-inline-end: 12px;
+  padding-inline-end: clamp(13px, 2vw, 22px);
 }
+
+.web-site .tournaments :is(.tournament-heading, .tournament-monthly, .tournament-qualification) {
+  min-width: 0;
+  padding: clamp(14px, 2.5vw, 24px);
+}
+.web-site .tournament-heading:has(.tournament-state) { background: var(--color-surface); border-radius: var(--web-card-radius); }
+.web-site .tournaments :is(.tournament-heading, .tournament-monthly) h1,
+.web-site .tournaments :is(.tournament-heading, .tournament-monthly) h2 { overflow-wrap: anywhere; }
+.web-site .tournament-row { padding-inline: clamp(12px, 2vw, 20px); }
+.web-site .tournaments .rapid-standings tr > :first-child { padding-inline-start: clamp(12px, 2vw, 20px); }
+.web-site .tournaments .rapid-standings tr > :last-child { padding-inline-end: clamp(12px, 2vw, 20px); }
 
 .play-experience:not(.play-experience--active) .play-pace-column {
   background: var(--color-surface);
@@ -301,7 +345,7 @@
 }
 
 @media (max-width: 760px) {
-  .app-content .profile-header { padding: 10px 12px; }
+  .app-content .profile-header { padding: 14px; }
   .profile-performance .profile-metrics article { border: 0; }
   .profile-header__primary .profile-avatar-trigger { width: clamp(46px, 14vw, 74px); }
   .profile-header__primary .profile-avatar-trigger > .profile-symbol { width: 100%; height: auto; aspect-ratio: 1; }
@@ -309,7 +353,7 @@
   .learn-player[data-board-step="true"] {
     display: grid;
     grid-template-rows: auto auto minmax(170px, 1fr) auto auto;
-    height: calc(100dvh - var(--web-header-height) - 24px - env(safe-area-inset-bottom, 0px));
+    height: calc(100dvh - var(--web-header-height) - 82px - env(safe-area-inset-bottom, 0px));
   }
   .learn-player[data-board-step="true"] .learn-player__workspace { display: contents; }
   .learn-player__board-area {
@@ -369,4 +413,8 @@
     font-size: .6875rem;
     font-weight: 400;
   }
+  .web-site .profile-metrics article { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 6px 9px; }
+  .web-site .profile-metrics article > :is(strong, .rating-label) { grid-column: 3; grid-row: 1; justify-self: end; }
+  .web-site .profile-metrics article:has(.recent-form) { grid-template-columns: 20px minmax(0, 1fr); }
+  .web-site .profile-metrics .recent-form { grid-column: 2; grid-row: 2; }
 }
