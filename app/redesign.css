@@ -10424,28 +10424,38 @@ html:not([data-mobile-app="true"]) .go-board[data-preview-color="white"] .inters
 .interactive-learn-board__arrows path { fill: currentColor; }
 
 /* Opening courses share the Learn board, trainer and control palette. */
-.learn-section-nav { margin-inline: auto; max-width: 700px; padding: 12px clamp(14px, 3vw, 22px) 4px; }
-.learn-section-nav:has(+ [role="tabpanel"]:not([hidden]) .learn-player) { display: none; }
+.learn-section-nav {
+  background: var(--color-canvas);
+  margin-inline: auto;
+  max-width: 700px;
+  padding: 4px 0 8px;
+  position: sticky;
+  top: var(--learn-section-sticky-top, 0px);
+  z-index: 8;
+}
 .learn-section-tabs {
-  border-bottom: 1px solid var(--color-line);
-  display: flex;
-  gap: 22px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  display: grid;
+  gap: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 3px;
 }
 .learn-section-tab {
   background: transparent;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-radius: 8px;
   color: var(--color-ink-soft);
   cursor: pointer;
   font: inherit;
   font-size: .92rem;
   font-weight: 610;
-  margin-bottom: -1px;
   min-height: 44px;
-  padding: 0 2px;
-  transition: border-color .16s ease, color .16s ease;
+  padding: 0 8px;
+  transition: background .16s ease, color .16s ease;
 }
-.learn-section-tab[aria-selected="true"] { border-bottom-color: var(--color-moss-strong); color: var(--color-ink); }
+.learn-section-tab[aria-selected="true"] { background: var(--color-moss-soft); color: var(--color-ink); }
 .learn-section-tab:focus-visible, .opening-lesson-link:focus-visible { outline: 2px solid var(--color-moss-strong); outline-offset: 2px; }
 .openings-content { padding-top: 14px; }
 .opening-library { max-width: 700px; }

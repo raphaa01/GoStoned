@@ -129,26 +129,7 @@ html[data-mobile-app="true"] .modal-backdrop {
 .mobile-app-content .tournaments .rapid-standings tr > :last-child { padding-inline-end: 12px; }
 .mobile-app-content .tournaments .rapid-standings th[scope="row"] { overflow-wrap: anywhere; }
 
-.mobile-learn-screen .learn-section-nav {
-  background: var(--mobile-bg);
-  display: block;
-  padding: 4px 0 8px;
-  position: sticky;
-  top: var(--mobile-safe-top);
-  z-index: 8;
-}
-.mobile-learn-screen .learn-section-nav:has(+ [role="tabpanel"]:not([hidden]) .learn-player) { display: block; }
-.mobile-learn-screen .learn-section-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  padding: 3px;
-  border: 1px solid var(--mobile-border);
-  border-radius: 12px;
-  background: var(--mobile-surface);
-}
-.mobile-learn-screen .learn-section-tab { border: 0; border-radius: 8px; margin: 0; }
-.mobile-learn-screen .learn-section-tab[aria-selected="true"] { background: var(--mobile-selected); }
+.mobile-learn-screen { --learn-section-sticky-top: var(--mobile-safe-top); }
 .mobile-learn-screen .learn-player[data-board-step="true"] {
   --lesson-viewport: calc(100dvh - var(--mobile-safe-top) - var(--mobile-safe-bottom) - var(--mobile-tab-height) - var(--mobile-dock-gap) - 78px);
 }

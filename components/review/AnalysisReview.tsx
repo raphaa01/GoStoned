@@ -411,7 +411,7 @@ function PlayerAnalysisReview({ gameId, mobile = false, Coach }: ReviewProps) {
           <div className={styles.boardPanel}>
             <AnalysisBoard board={game.board} size={game.boardSize} label={mobileCopy.finalPosition}
               bestMoveLabel={progressiveCopy.bestMove}
-              playedMove={finalMove ? toGtpCoordinate(game.boardSize, finalMove) : undefined} mobile />
+              playedMove={finalMove ? toGtpCoordinate(game.boardSize, finalMove) : undefined} />
           </div>
           <div className={styles.setupActions}>
             {nativeAnalysis && game.moves.length > 0 ? (
@@ -539,11 +539,9 @@ function PlayerAnalysisReview({ gameId, mobile = false, Coach }: ReviewProps) {
                     ? copy.classifications[current.classification] : current ? progressiveCopy.preview : experienceCopy.initial}</span>
                   {current ? <strong>{current.moveNumber}. {current.playedMove}</strong> : null}
                 </div>
-                {current && ((!mobile && current.provisional) || (current.bestMove && current.bestMove !== current.playedMove)) ? (
+                {current?.bestMove && current.bestMove !== current.playedMove ? (
                   <div className={styles.assessmentDetails}>
-                    {!mobile && current.provisional ? <small>{experienceCopy.preliminary}</small> : null}
-                    {current.bestMove && current.bestMove !== current.playedMove
-                      ? <small>{progressiveCopy.bestMove}: {current.bestMove}</small> : null}
+                    <small>{progressiveCopy.bestMove}: {current.bestMove}</small>
                   </div>
                 ) : null}
                 {error ? (
@@ -555,7 +553,7 @@ function PlayerAnalysisReview({ gameId, mobile = false, Coach }: ReviewProps) {
               </LearnTeacher>
             </section>
             <section className={styles.boardPanel}>
-              <AnalysisBoard board={board} bestMove={current?.bestMove ?? undefined} bestMoveLabel={progressiveCopy.bestMove} label={copy.boardLabel.replaceAll("{size}", String(game.boardSize))} playedMove={current?.playedMove} size={game.boardSize} mobile={mobile} />
+              <AnalysisBoard board={board} bestMove={current?.bestMove ?? undefined} bestMoveLabel={progressiveCopy.bestMove} label={copy.boardLabel.replaceAll("{size}", String(game.boardSize))} playedMove={current?.playedMove} size={game.boardSize} />
             </section>
             <div className={styles.moveTimeline}>
               <button aria-label={copy.previous} disabled={selectedMove <= 0} onClick={() => selectMove(move => Math.max(0, move - 1))} type="button"><ChevronLeft size={20} /></button>

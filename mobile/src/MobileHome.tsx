@@ -121,7 +121,7 @@ export function MobileHome() {
       ) : null}
 
       <HomeShortcuts />
-      {playerKey ? <HomeAccountOverview key={playerKey} playerKey={playerKey} mobile /> : null}
+      {playerKey ? <HomeAccountOverview key={playerKey} playerKey={playerKey} /> : null}
 
       {incomingRequests.length || onlineFriends.length ? (
         <section className="mobile-friends-summary">

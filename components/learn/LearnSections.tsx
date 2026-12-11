@@ -10,7 +10,7 @@ import { useLearnProgress } from "./useLearnProgress";
 
 const Openings = lazy(async () => ({ default: (await import("./Openings")).Openings }));
 
-export function LearnSections({ mobile = false }: { mobile?: boolean }) {
+export function LearnSections() {
   const { locale } = useI18n();
   const { user } = useAuth();
   const [openings, setOpenings] = useState(false);
@@ -20,7 +20,7 @@ export function LearnSections({ mobile = false }: { mobile?: boolean }) {
   const copy = openingsCopy(locale);
 
   function selectSection(next: boolean) {
-    if (mobile && openings !== next) window.scrollTo({ top: 0, behavior: "instant" });
+    if (openings !== next) window.scrollTo({ top: 0, behavior: "instant" });
     setOpenings(next);
   }
 
@@ -29,7 +29,7 @@ export function LearnSections({ mobile = false }: { mobile?: boolean }) {
     event.preventDefault();
     const next = event.key === "Home" ? false : event.key === "End" ? true : !openings;
     selectSection(next);
-    tabs.current[Number(next)]?.focus();
+    tabs.current[Number(next)]?.focus({ preventScroll: true });
   }
 
   return <>

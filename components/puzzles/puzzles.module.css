@@ -55,14 +55,14 @@
   border-radius: 10px;
   gap: 8px;
   justify-content: space-between;
-  padding: 7px 10px;
+  padding: 10px 14px;
 }
 
 .turn {
   align-items: baseline;
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 8px;
+  gap: 6px 9px;
 }
 
 .turn { align-items: center; }
@@ -73,8 +73,9 @@
   display: grid;
   gap: 6px;
   min-width: 0;
-  padding: 6px;
+  padding: clamp(12px, 2.5vw, 18px);
 }
+:global(html[data-mobile-app]) .puzzleCard { padding: 12px; }
 .puzzleHeading {
   align-items: center;
   display: flex;
@@ -92,6 +93,7 @@
   border: 1px solid #686762;
   border-radius: 50%;
   display: inline-block;
+  flex: 0 0 16px;
   height: 16px;
   width: 16px;
 }
@@ -102,12 +104,7 @@
 .personalRating small { color: var(--color-text-muted); }
 .personalRating strong { font-size: .9rem; font-variant-numeric: tabular-nums; }
 
-:global(html[data-mobile-app]) .hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-:global(html[data-mobile-app]) .positionMeta { padding: 10px 14px; }
-:global(html[data-mobile-app]) .turn { justify-content: flex-start; flex-wrap: wrap; gap: 6px 9px; }
-:global(html[data-mobile-app]) .colorStone { flex: 0 0 16px; }
-:global(html[data-mobile-app]) .puzzleCard { padding: 12px; }
-:global(html[data-mobile-app]) .boardColumn { padding-inline: 23px 4px; padding-block-end: 4px; }
+.hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 
 .hintButton {
   align-items: center;
@@ -127,7 +124,8 @@
 .boardColumn {
   min-width: 0;
   padding-block-start: 22px;
-  padding-inline-start: 23px;
+  padding-inline: 23px 4px;
+  padding-block-end: 4px;
 }
 
 .boardColumn :global(.go-board) { overflow: visible; }
