@@ -1138,6 +1138,22 @@ export function GameRoom({ gameId, showSkipLink = true, tournamentNavigation = f
     }
   }
 
+  async function openGameReview() {
+    if (!game || !playerKey) return;
+    if (identityKind === "guest") {
+      const requestIdentity = identityAuthority.current.capture();
+      const response = await fetch(`/api/games/${game.id}/analysis/guest`, {
+        method: "POST",
+        headers: { [EXPECTED_PLAYER_HEADER]: playerKey },
+        signal: AbortSignal.timeout(10_000),
+      });
+      const body = await readApi<{ actor: string }>(response);
+      assertResponseActor(body.actor, playerKey);
+      if (!identityAuthority.current.isCurrent(requestIdentity)) throw new Error("Player changed");
+    }
+    router.replace(href(`/review/${game.id}`));
+  }
+
   async function clearFinishedGame(destination: "/" | "/play" | `/review/${string}`) {
     if (connectionStateRef.current.kind === "session_expired") {
       recoverExpiredSession();
@@ -1618,7 +1634,7 @@ export function GameRoom({ gameId, showSkipLink = true, tournamentNavigation = f
       <GameResultModal
         finalFocusRef={boardStatus}
         game={game}
-        onAnalyze={() => router.replace(href(`/review/${game.id}`))}
+        onAnalyze={openGameReview}
         onHome={() => clearFinishedGame("/")}
         onPlayAgain={() => clearFinishedGame("/play")}
         onViewBoard={() => setShowResult(false)}

@@ -15,7 +15,7 @@ type GameResultModalProps = {
   open: boolean;
   playerKey: string;
   onHome: () => void;
-  onAnalyze: () => void;
+  onAnalyze: () => void | Promise<void>;
   onPlayAgain: () => void;
   onViewBoard: () => void;
   finalFocusRef?: RefObject<HTMLElement | null>;
@@ -38,6 +38,17 @@ export function GameResultModal({
   const playAgainButton = useRef<HTMLButtonElement>(null);
   const exitingRef = useRef(false);
   const [exiting, setExiting] = useState(false);
+  const [reviewFailed, setReviewFailed] = useState(false);
+
+  async function openReview() {
+    setReviewFailed(false);
+    try {
+      await onAnalyze();
+    } catch (error) {
+      setReviewFailed(true);
+      throw error;
+    }
+  }
 
   async function exitResult(action: () => void | Promise<void>) {
     if (exitingRef.current) return;
@@ -137,11 +148,12 @@ export function GameResultModal({
             <button
               className="button button--secondary result-analysis-action"
               disabled={exiting}
-              onClick={() => void exitResult(onAnalyze)}
+              onClick={() => void exitResult(openReview)}
               type="button"
             >
               {dictionary.analysisReview.analyze}
             </button>
+            {reviewFailed ? <p role="alert">{dictionary.analysisReview.failed}</p> : null}
           </div>
           <div className="result-details-actions">
             <button className="result-view-board" disabled={exiting} onClick={() => void exitResult(onViewBoard)} type="button">

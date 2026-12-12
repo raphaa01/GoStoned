@@ -32,6 +32,8 @@
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan GoStone friend QR codes to send a friend request.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>WKAppBoundDomains</key>

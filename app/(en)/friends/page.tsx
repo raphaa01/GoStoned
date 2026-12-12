@@ -8,6 +8,6 @@ export const metadata: Metadata = {
   description: copy.metadataDescription,
 };
 
-export default function FriendsPage() {
-  return <AccountFriendsPage locale="en" />;
+export default async function FriendsPage({ searchParams }: { searchParams: Promise<{ qr?: string | string[] }> }) {
+  return <AccountFriendsPage locale="en" qr={(await searchParams).qr} />;
 }

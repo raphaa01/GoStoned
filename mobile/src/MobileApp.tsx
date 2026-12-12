@@ -6,6 +6,7 @@ import { lazy, useEffect, useMemo } from "react";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import { OAuthUsernameForm } from "@/components/auth/OAuthUsernameForm";
 import { FriendsHub } from "@/components/friends/FriendsHub";
+import { friendQrPath } from "@/lib/friends/qrLink";
 import { TournamentHub } from "@/components/tournaments/TournamentHub";
 import { getTournamentsCopy } from "@/lib/i18n/tournaments";
 import { GameRoom } from "@/components/game/GameRoom";
@@ -113,7 +114,11 @@ function MobileRoute() {
     case "/play/coach": content = <PushedScreen><MobileCoachGate /></PushedScreen>; break;
     case "/profile": content = <PushedScreen><MobileAccountGate returnTo="/profile" title={copy.profile}><MobileProfile /></MobileAccountGate></PushedScreen>; break;
     case "/profile/settings": content = <PushedScreen><MobileAccountGate returnTo="/profile/settings" title={getSettingsCopy(locale).title}><MobileSettings /></MobileAccountGate></PushedScreen>; break;
-    case "/friends": content = <PushedScreen><MobileAccountGate returnTo="/friends" title={copy.friends}><FriendsHub tournamentTrophies="mobile" /></MobileAccountGate></PushedScreen>; break;
+    case "/friends": {
+      const qrToken = search.get("qr");
+      content = <PushedScreen><MobileAccountGate returnTo={friendQrPath(qrToken) ?? "/friends"} title={copy.friends}><FriendsHub tournamentTrophies="mobile" qrToken={qrToken} /></MobileAccountGate></PushedScreen>;
+      break;
+    }
     case "/learn": content = <div className="mobile-tab-screen mobile-learn-screen"><MobileAccountGate returnTo="/learn" title={dictionary.nav.learn}><LearnSections /></MobileAccountGate></div>; break;
     case "/learn/ai": content = <PushedScreen><TrainingGame /></PushedScreen>; break;
     case "/review": content = <div className="mobile-tab-screen mobile-review-screen"><MobileAccountGate returnTo="/review" title={dictionary.nav.review}><ReviewGuide /></MobileAccountGate></div>; break;

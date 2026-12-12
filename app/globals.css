@@ -4125,3 +4125,19 @@ html:not([data-mobile-app="true"]) .intersection[aria-disabled="false"]:hover::b
 .moderation-board > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .moderation-case { padding: 20px 0; overflow-wrap: anywhere; }
 .moderation-case details { max-height: 420px; overflow: auto; }
+.friend-qr-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.friend-qr > p { margin: 8px 0 0; }
+.friends-modal.friend-qr-modal { display: grid; justify-items: start; gap: 12px; width: min(440px, 100%); padding: 18px; }
+.friend-qr-modal > header { padding: 0; }
+.friend-qr-modal :is(h2, p) { margin: 0; }
+.friend-qr-board, .friend-qr-camera {
+  display: block;
+  justify-self: center;
+  width: min(100%, 380px, 52dvh);
+  border-radius: 12px;
+}
+.friend-qr-board { box-shadow: 0 2px 6px #35241439; }
+.friend-qr-camera { aspect-ratio: 1; background: #19201c; object-fit: cover; }
+.friend-qr-camera[hidden] { display: none; }
+.friend-qr-file { display: grid; gap: 4px; max-width: 100%; }
+.friend-qr-file input { max-width: 100%; }

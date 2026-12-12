@@ -169,13 +169,28 @@ function PlayerAnalysisReview({ gameId, mobile = false, Coach }: ReviewProps) {
     }
     setReauthenticate(false);
     try {
+      const guestReviewPath = `/api/games/${gameId}/analysis/guest`;
+      const isNotParticipant = (error: unknown) =>
+        error instanceof ApiRequestError && error.code === "not_participant";
+      const claimGuestReview = async () => {
+        const body = await readGame<{ actor: string; claimed: boolean }>(guestReviewPath, "POST");
+        return body.claimed;
+      };
       if (nativeAnalysis) {
         const fetchGame = () => readGame<{ actor: string; game: GameState }>(`/api/games/${gameId}`, "GET");
-        const body = await fetchGame().catch(async (failure: unknown) => {
+        const fetchReview = () => fetchGame().catch(async (failure: unknown) => {
+          if (!isNotParticipant(failure)) throw failure;
+          const readGuestReview = () => readGame<{ actor: string; game: GameState }>(guestReviewPath, "GET");
+          return readGuestReview().catch(async (guestFailure: unknown) => {
+            if (!isNotParticipant(guestFailure) || !await claimGuestReview()) throw guestFailure;
+            return readGuestReview();
+          });
+        });
+        const body = await fetchReview().catch(async (failure: unknown) => {
           if (!reviewSessionRejected(failure) || !isCurrent()) throw failure;
           const currentUser = await refresh({ silent: true }).catch(() => undefined);
           if (!isCurrent() || currentUser?.playerKey !== playerKey) throw failure;
-          return fetchGame();
+          return fetchReview();
         });
         if (!isCurrent()) return;
         if (body.game.status !== "finished") {
@@ -227,7 +242,11 @@ function PlayerAnalysisReview({ gameId, mobile = false, Coach }: ReviewProps) {
       }
       const requestAnalysis = (requestMethod: "GET" | "POST") =>
         readGame<ResponseBody>(`/api/games/${gameId}/analysis`, requestMethod);
-      let body = await requestAnalysis(method === "POST" ? "POST" : "GET");
+      const initialMethod = method === "POST" ? "POST" : "GET";
+      let body = await requestAnalysis(initialMethod).catch(async (failure: unknown) => {
+        if (!isNotParticipant(failure) || !await claimGuestReview()) throw failure;
+        return requestAnalysis(initialMethod);
+      });
       if (!isCurrent()) return;
       setGame(body.game);
       if (method === "OPEN" && !body.analysis) {

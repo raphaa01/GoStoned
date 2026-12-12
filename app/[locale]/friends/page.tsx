@@ -10,7 +10,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   return { title: copy.metadataTitle, description: copy.metadataDescription };
 }
 
-export default async function LocalizedFriendsPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function LocalizedFriendsPage({ params, searchParams }: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ qr?: string | string[] }>;
+}) {
   const { locale } = await params;
-  return <AccountFriendsPage locale={prefixedLocaleOrNotFound(locale)} />;
+  return <AccountFriendsPage locale={prefixedLocaleOrNotFound(locale)} qr={(await searchParams).qr} />;
 }
