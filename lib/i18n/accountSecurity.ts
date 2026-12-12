@@ -49,6 +49,34 @@ export function getAccountSecurityCopy(locale: Locale) {
 }
 
 const translations: Record<Locale, typeof en> = {
+  it: {
+    email: "Indirizzo email",
+    identifier: "Email o nome utente",
+    emailHint: "Usa un indirizzo a cui hai accesso. Ti permette di reimpostare la password.",
+    emailTitle: "Aggiungi il tuo indirizzo email",
+    emailIntro: "Il tuo account richiede un indirizzo email per recuperare la password. Aggiungilo per continuare a usare GoStone oppure esci.",
+    saveEmail: "Salva email e continua",
+    logout: "Esci",
+    forgot: "Password dimenticata?",
+    resetTitle: "Reimposta la password",
+    resetIntro: "Inserisci l’email del tuo account con password. Per Google o Apple recupera l’accesso tramite il rispettivo fornitore.",
+    sendCode: "Invia codice",
+    resendCode: "Invia un nuovo codice",
+    codeSent: "Se questa email appartiene a un account con password, riceverai presto un codice. Scade dopo 10 minuti. Controlla anche lo spam.",
+    code: "Codice di 8 cifre",
+    newPassword: "Nuova password",
+    reset: "Salva nuova password",
+    resetDone: "La password è stata reimpostata. Accedi con la nuova password.",
+    back: "Torna all’accesso",
+    busy: "Attendi…",
+    errors: {
+      invalid_email: "Inserisci un indirizzo email valido.",
+      email_taken: "Questo indirizzo email è già in uso. Usane un altro.",
+      email_not_required: "Questo account ha già un indirizzo email. Aggiorna e riprova.",
+      invalid_reset_code: "Il codice è errato, scaduto o già utilizzato. Richiedine uno nuovo se necessario.",
+      reset_unavailable: "L’invio delle email è temporaneamente indisponibile. Riprova più tardi."
+    },
+  },
   en, de,
   fr: {
     email: "Adresse e-mail", identifier: "E-mail ou nom d’utilisateur",

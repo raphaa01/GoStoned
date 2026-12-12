@@ -13,6 +13,7 @@ export const STATIC_DAILY_ENGINE_VERSION = "static-daily-v2";
 const SOLUTION_EXPLANATIONS: Record<CuratedPuzzleCategory, LocalizedText> = {
   life_and_death: {
     en: "This is the vital point that decides the local group's eye space.",
+    it: "Questo è il punto vitale che determina lo spazio per gli occhi del gruppo locale.",
     de: "Dies ist der vitale Punkt, der über den Augenraum der lokalen Gruppe entscheidet.",
     fr: "C'est le point vital qui détermine l'espace d'yeux du groupe local.",
     es: "Este es el punto vital que decide el espacio de ojos del grupo local.",
@@ -23,6 +24,7 @@ const SOLUTION_EXPLANATIONS: Record<CuratedPuzzleCategory, LocalizedText> = {
   },
   tesuji: {
     en: "This is the tactical vital point that starts the forcing local sequence.",
+    it: "Questo è il punto tattico vitale che avvia la sequenza locale forzata.",
     de: "Dies ist der taktische Schlüsselpunkt, der die zwingende lokale Folge beginnt.",
     fr: "C'est le point tactique vital qui lance la séquence locale forcée.",
     es: "Este es el punto táctico vital que inicia la secuencia local forzada.",
@@ -33,6 +35,7 @@ const SOLUTION_EXPLANATIONS: Record<CuratedPuzzleCategory, LocalizedText> = {
   },
   capturing_race: {
     en: "This move takes the key liberty in the local capturing race.",
+    it: "Questa mossa occupa la libertà decisiva nella gara di cattura locale.",
     de: "Dieser Zug nimmt die entscheidende Freiheit im lokalen Fangrennen.",
     fr: "Ce coup prend la liberté décisive dans la course de capture locale.",
     es: "Esta jugada toma la libertad decisiva en la carrera de captura local.",
@@ -43,6 +46,7 @@ const SOLUTION_EXPLANATIONS: Record<CuratedPuzzleCategory, LocalizedText> = {
   },
   endgame: {
     en: "This is the largest forcing move in the local endgame position.",
+    it: "Questa è la mossa forzante più grande nella posizione locale di finale.",
     de: "Dies ist der größte zwingende Zug in dieser lokalen Endspielstellung.",
     fr: "C'est le plus grand coup forcé dans cette position de fin de partie locale.",
     es: "Esta es la jugada forzada más grande en esta posición local de final.",
@@ -56,6 +60,7 @@ const SOLUTION_EXPLANATIONS: Record<CuratedPuzzleCategory, LocalizedText> = {
 const RETRY_EXPLANATIONS: Record<CuratedPuzzleCategory, LocalizedText> = {
   life_and_death: {
     en: "That move misses the vital point of the local eye space.",
+    it: "Questa mossa manca il punto vitale dello spazio locale per gli occhi.",
     de: "Dieser Zug verpasst den vitalen Punkt des lokalen Augenraums.",
     fr: "Ce coup manque le point vital de l'espace d'yeux local.",
     es: "Esa jugada pierde el punto vital del espacio de ojos local.",
@@ -66,6 +71,7 @@ const RETRY_EXPLANATIONS: Record<CuratedPuzzleCategory, LocalizedText> = {
   },
   tesuji: {
     en: "That move loses the local tactical timing.",
+    it: "Questa mossa perde il giusto tempismo tattico locale.",
     de: "Dieser Zug verliert das lokale taktische Timing.",
     fr: "Ce coup perd le bon timing tactique local.",
     es: "Esa jugada pierde el momento táctico local.",
@@ -76,6 +82,7 @@ const RETRY_EXPLANATIONS: Record<CuratedPuzzleCategory, LocalizedText> = {
   },
   capturing_race: {
     en: "That move loses a tempo in the local liberty race.",
+    it: "Questa mossa perde un tempo nella gara locale di libertà.",
     de: "Dieser Zug verliert im lokalen Freiheitsrennen ein Tempo.",
     fr: "Ce coup perd un tempo dans la course aux libertés locale.",
     es: "Esa jugada pierde un tiempo en la carrera local de libertades.",
@@ -86,6 +93,7 @@ const RETRY_EXPLANATIONS: Record<CuratedPuzzleCategory, LocalizedText> = {
   },
   endgame: {
     en: "That move gives up local endgame value or initiative.",
+    it: "Questa mossa cede valore o iniziativa nel finale locale.",
     de: "Dieser Zug verschenkt lokalen Endspielwert oder die Initiative.",
     fr: "Ce coup abandonne de la valeur locale ou l'initiative en fin de partie.",
     es: "Esa jugada cede valor local o la iniciativa en el final.",

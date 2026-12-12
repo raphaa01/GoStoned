@@ -97,12 +97,27 @@ function kyrgyzShape(move: string, shape: MoveShape): string {
   return `${move} ${region} ойнолуп, топко ${shape.liberties} дем берет.`;
 }
 
+function italianShape(move: string, shape: MoveShape): string {
+  if (shape.pass) return `${move} passa e lascia il tavoliere invariato.`;
+  if (shape.captures > 0) return `${move} cattura ${shape.captures} ${shape.captures === 1 ? "pietra" : "pietre"}.`;
+  if (shape.connections > 0) return `${move} collega ${shape.connections} ${shape.connections === 1 ? "gruppo adiacente" : "gruppi adiacenti"}.`;
+  const region = shape.region === "corner" ? "vicino a un angolo" : shape.region === "side" ? "lungo il lato" : "al centro";
+  return `${move} gioca ${region} e dà al gruppo ${shape.liberties} libertà.`;
+}
+
 export function moveExplanation(move: MoveAnalysis, boardBefore: Board, size: BoardSize, locale: Locale): string {
   if (move.bestMove === null) return move.explanation[locale] ?? move.explanation.en;
-  if (locale !== "de" && locale !== "en" && locale !== "ky") return move.explanation[locale] ?? move.explanation.en;
+  if (locale !== "de" && locale !== "en" && locale !== "ky" && locale !== "it") return move.explanation[locale] ?? move.explanation.en;
   const played = moveShape(boardBefore, size, move.color, move.playedMove);
   const best = moveShape(boardBefore, size, move.color, move.bestMove);
   const sameMove = move.playedMove.toLowerCase() === move.bestMove.toLowerCase();
+
+  if (locale === "it") {
+    if (sameMove) return played
+      ? `Prima scelta di KataGo. ${italianShape(move.playedMove, played)}`
+      : `${move.playedMove} è la prima scelta di KataGo.`;
+    return `KataGo consiglia ${move.bestMove}. ${best ? italianShape(move.bestMove, best) : ""}${played ? ` La tua mossa: ${italianShape(move.playedMove, played)}` : ""}`.trim();
+  }
 
   if (locale === "de") {
     if (sameMove) return played

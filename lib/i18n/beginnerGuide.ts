@@ -309,13 +309,95 @@ const ky: BeginnerGuideCopy = {
   },
 };
 
-const COPY: Record<Locale, BeginnerGuideCopy> = { de, en, es, fr, ja, ko, ky, zh };
+const it: BeginnerGuideCopy = {
+  onboarding: {
+    kicker: "Un inizio rapido",
+    canPlayTitle: "Sai già giocare a Go?",
+    canPlayBody: "La tua risposta ci aiuta solo a scegliere il punto di partenza giusto.",
+    canPlayYes: "Sì, so giocare",
+    canPlayNo: "No, sono nuovo",
+    rankTitle: "Conosci il tuo grado kyu approssimativo?",
+    rankBody: "Se lo conosci, possiamo impostare una valutazione iniziale provvisoria più adatta. Puoi anche continuare senza.",
+    rankLabel: "Grado kyu approssimativo",
+    rankPlaceholder: "Seleziona un grado",
+    useRank: "Continua con questo grado",
+    skipRank: "Continua senza grado",
+    tutorialOfferTitle: "Vuoi un’introduzione di due minuti?",
+    tutorialOfferBody: "Pochi passi brevi spiegano obiettivo, catture, gradi, passaggi e conteggio.",
+    startTutorial: "Mostra l’introduzione",
+    skipTutorial: "Inizio senza",
+    back: "Indietro",
+    cancel: "Torna al modulo dell’account",
+    creating: "Creazione del tuo account…",
+    tutorialTitle: "Go: una guida rapida",
+    stepLabel: "Passo {current} di {total}",
+    previous: "Precedente",
+    next: "Successivo",
+    finish: "Termina",
+    openLessons: "Continua con le lezioni",
+  },
+  slides: [
+    {
+      title: "Circonda più del tuo avversario",
+      body: "Nero e Bianco posano a turno pietre sulle intersezioni. L’obiettivo è circondare spazio vuoto come territorio.",
+      note: "Vince chi ha più punti alla fine."
+    },
+    {
+      title: "Posa una pietra per turno",
+      body: "Una pietra posata resta al suo posto. Le pietre dello stesso colore che si toccano lungo un lato formano un gruppo collegato.",
+      note: "Le diagonali non collegano le pietre."
+    },
+    {
+      title: "I punti vuoti adiacenti sono libertà",
+      body: "Ogni intersezione vuota direttamente accanto a una pietra è una libertà. Se una pietra o un gruppo perde l’ultima libertà, viene catturato e rimosso.",
+      note: "Circonda le pietre avversarie per catturarle."
+    },
+    {
+      title: "Proteggi i gruppi con lo spazio",
+      body: "Le pietre collegate condividono le libertà. Un gruppo che può formare due spazi chiusi separati, detti occhi, non può essere catturato.",
+      note: "All’inizio mantieni collegati i gruppi e dai loro spazio."
+    },
+    {
+      title: "Passa quando non resta nulla di utile",
+      body: "Non sei obbligato a posare una pietra. Scegli Passa quando un’altra mossa non aiuterebbe. Dopo due passaggi consecutivi inizia il conteggio.",
+      note: "Passare non significa abbandonare."
+    },
+    {
+      title: "Controllate insieme la posizione finale",
+      body: "Territorio e pietre catturate o morte determinano il punteggio; il Bianco riceve anche il komi. Segnate i gruppi morti, poi confermate entrambi la stessa posizione.",
+      note: "In caso di disaccordo, continuate a giocare per risolvere il gruppo. Le lezioni permettono di esercitarsi sul tavoliere."
+    },
+  ],
+  scoring: {
+    kicker: "Dopo due passaggi",
+    title: "Controllate insieme il punteggio finale",
+    intro: "I numeri sono provvisori finché entrambi non concordano sulla stessa posizione finale.",
+    scoreTitle: "Leggi i numeri",
+    scoreBody: "Nero e Bianco mostrano i totali attuali. Apri “Dettagli del punteggio” per vedere territorio, prigionieri e komi.",
+    deadTitle: "Segna i gruppi morti",
+    deadBody: "Tocca una pietra in ogni gruppo che non può sfuggire. Viene segnato tutto il gruppo collegato. Toccalo di nuovo per ripristinarlo.",
+    confirmTitle: "Se concordi con il punteggio, confermalo",
+    confirmBody: "La partita termina quando entrambi confermano.",
+    disputeTitle: "Non siete d’accordo?",
+    disputeBody: "Tocca un gruppo per cambiarne lo stato. Se il disaccordo rimane, seleziona il gruppo qui sotto e continua a giocare.",
+    understood: "Ho capito",
+    hideNextTime: "Non mostrare più automaticamente",
+    reopen: "Come funziona il conteggio",
+  },
+};
+
+const COPY: Record<Locale, BeginnerGuideCopy> = { de, en, es, fr, it, ja, ko, ky, zh };
 
 const RANK_TUTORIAL_COPY: Record<Locale, {
   rankTutorialTitle: string;
   rankTutorialBody: string;
   rankTutorialNote: string;
 }> = {
+  it: {
+    rankTutorialTitle: "I gradi kyu mostrano i tuoi progressi",
+    rankTutorialBody: "I principianti iniziano spesso intorno a 30 kyu. Migliorando, il numero scende fino a 1 kyu, poi iniziano i gradi dan. Il grado aiuta a trovare un avversario adatto.",
+    rankTutorialNote: "30 kyu → 20 kyu → 10 kyu → 1 kyu"
+  },
   de: { rankTutorialTitle: "Kyu-Ränge zeigen deinen Fortschritt", rankTutorialBody: "Anfänger starten meist ungefähr bei 30 Kyu. Mit wachsender Spielstärke sinkt die Zahl bis 1 Kyu; danach folgen Dan-Ränge. Der Rang hilft vor allem dabei, passende Gegner zu finden.", rankTutorialNote: "30 Kyu → 20 Kyu → 10 Kyu → 1 Kyu" },
   en: { rankTutorialTitle: "Kyu ranks show your progress", rankTutorialBody: "Beginners usually start near 30 kyu. As you improve, the number falls toward 1 kyu; dan ranks come after that. Your rank is only a matchmaking guide, not a test you have to pass.", rankTutorialNote: "30 kyu → 20 kyu → 10 kyu → 1 kyu" },
   es: { rankTutorialTitle: "Los rangos kyu muestran tu progreso", rankTutorialBody: "Los principiantes suelen empezar cerca de 30 kyu. Al mejorar, el número baja hasta 1 kyu; después vienen los rangos dan. El rango sirve para buscar rivales adecuados.", rankTutorialNote: "30 kyu → 20 kyu → 10 kyu → 1 kyu" },

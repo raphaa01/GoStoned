@@ -5,6 +5,7 @@ import { settledTeachingBoard } from "./strategicPositions";
 import { stableLessonColor } from "./lessonFlow";
 import type { LearnLessonId } from "./progress";
 import type { LearnStone } from "./lessonEngine";
+import { italianLearnUi } from "@/lib/i18n/catalogs/itLearn";
 
 export type LearnLocale = "de" | "en";
 export type LocalizedLine = Readonly<{ de: string; en: string }>;
@@ -579,7 +580,10 @@ const LEARN_UI_COPY = {
   },
 } as const;
 
-export function learnUiCopy(locale: string) {
+export type LearnUiCopy = { [Key in keyof typeof LEARN_UI_COPY.en]: string };
+
+export function learnUiCopy(locale: string): LearnUiCopy {
+  if (locale === "it") return italianLearnUi;
   return LEARN_UI_COPY[learnLocale(locale)];
 }
 

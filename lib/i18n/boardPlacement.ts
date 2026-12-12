@@ -17,6 +17,21 @@ type BoardPlacementCopy = Readonly<{
 }>;
 
 const COPY: Record<Locale, BoardPlacementCopy> = {
+  it: {
+    title: "Come vuoi posare le pietre?",
+    body: "Scegli il comando più comodo sul tuo dispositivo.",
+    zoom: "Lente di precisione",
+    zoomBody: "Tieni premuto, mira a un’intersezione nella lente e rilascia.",
+    direct: "Posa diretta",
+    directBody: "Un tocco breve posa subito la pietra sull’intersezione scelta.",
+    settingsHint: "Puoi cambiare questa scelta in qualsiasi momento nelle impostazioni.",
+    settingsTitle: "Posa delle pietre",
+    settingsBody: "Questa scelta si applica a partite, avversari computer e problemi.",
+    save: "Salva impostazione",
+    saving: "Salvataggio…",
+    saved: "Impostazione salvata.",
+    failed: "Impossibile salvare l’impostazione."
+  },
   de: {
     title: "Wie möchtest du Steine setzen?",
     body: "Wähle die Bedienung, die sich auf deinem Gerät am besten anfühlt.",

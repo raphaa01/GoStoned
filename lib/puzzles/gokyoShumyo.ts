@@ -56,6 +56,7 @@ export const GOKYO_SHUMYO_CATEGORY_COUNTS: Record<GokyoShumyoCategory, number> =
 const SOLUTION_COPY: Record<GokyoShumyoCategory, LocalizedText> = {
   gokyo_life: {
     en: "This is the vital first move for making life. Follow the shown local sequence to secure the eye shape.",
+    it: "Questa è la prima mossa vitale per vivere. Segui la sequenza locale mostrata per assicurare la forma degli occhi.",
     de: "Dies ist der entscheidende erste Zug zum Leben. Die gezeigte lokale Folge sichert die Augenform.",
     fr: "C'est le premier point vital pour vivre. La séquence locale affichée assure les yeux.",
     es: "Esta es la primera jugada vital para vivir. La secuencia local mostrada asegura los ojos.",
@@ -66,6 +67,7 @@ const SOLUTION_COPY: Record<GokyoShumyoCategory, LocalizedText> = {
   },
   gokyo_death: {
     en: "This is the vital first move for killing. The shown continuation removes the defender's eye space.",
+    it: "Questa è la prima mossa vitale per uccidere il gruppo. La continuazione mostrata elimina lo spazio per gli occhi del difensore.",
     de: "Dies ist der entscheidende erste Zug zum Töten. Die gezeigte Fortsetzung nimmt dem Verteidiger den Augenraum.",
     fr: "C'est le premier point vital pour tuer. La suite affichée enlève l'espace d'yeux du défenseur.",
     es: "Esta es la primera jugada vital para matar. La continuación mostrada elimina el espacio de ojos del defensor.",
@@ -76,6 +78,7 @@ const SOLUTION_COPY: Record<GokyoShumyoCategory, LocalizedText> = {
   },
   gokyo_ko: {
     en: "This is the vital first move for reaching the best local ko. The shown continuation preserves the strongest ko shape.",
+    it: "Questa è la prima mossa vitale per ottenere il miglior ko locale. La continuazione mostrata conserva la forma di ko più forte.",
     de: "Dies ist der entscheidende erste Zug zum besten lokalen Ko. Die gezeigte Fortsetzung bewahrt die stärkste Ko-Form.",
     fr: "C'est le premier point vital pour obtenir le meilleur ko local. La suite affichée conserve la forme de ko la plus forte.",
     es: "Esta es la primera jugada vital para llegar al mejor ko local. La continuación mostrada conserva la forma de ko más fuerte.",
@@ -88,6 +91,7 @@ const SOLUTION_COPY: Record<GokyoShumyoCategory, LocalizedText> = {
 
 const RETRY_COPY: LocalizedText = {
   en: "This move leaves a stronger local reply. Study the response and try the vital point again.",
+  it: "Questa mossa permette una risposta locale più forte. Studia la risposta e riprova il punto vitale.",
   de: "Dieser Zug lässt eine stärkere lokale Antwort zu. Schau dir die Antwort an und versuche den Schlüsselpunkt erneut.",
   fr: "Ce coup laisse une réponse locale plus forte. Étudiez la réponse et réessayez le point vital.",
   es: "Esta jugada permite una respuesta local más fuerte. Estudia la respuesta e intenta de nuevo el punto vital.",

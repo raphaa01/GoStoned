@@ -28,5 +28,38 @@ const de: LocalPlayCopy = {
   moveLimit: "Zuglimit erreicht. Passe, um die Partie zu beenden.",
 };
 export function getLocalPlayCopy(locale: Locale): LocalPlayCopy {
-  return locale === "de" ? de : en;
+  return locale === "it" ? it : locale === "de" ? de : en;
 }
+
+const it: LocalPlayCopy = {
+  title: "Gioca su un solo dispositivo",
+  subtitle: "Non classificata · Non salvata",
+  start: "Inizia partita",
+  clock: "Orologio di Go",
+  startClock: "Avvia orologio",
+  back: "Indietro",
+  toPlay: "al turno",
+  pause: "Pausa",
+  resume: "Riprendi",
+  reset: "Reimposta",
+  tapStart: "Tocca per iniziare",
+  tapSwitch: "Tocca per cambiare",
+  paused: "In pausa",
+  wins: "vince",
+  newGame: "Gioca ancora",
+  exit: "Lascia la partita",
+  exitTitle: "Lasciare questa partita?",
+  exitDescription: "Questa partita verrà eliminata.",
+  resignTitle: "Abbandonare?",
+  resignDescription: "Vince l’altro colore.",
+  resetTitle: "Reimpostare l’orologio?",
+  resetDescription: "Entrambi gli orologi tornano al tempo selezionato.",
+  confirmBlack: "Il Nero conferma",
+  confirmWhite: "Il Bianco conferma",
+  scoringHint: "Segnate i gruppi morti, poi confermate entrambi.",
+  dead: "Gruppi morti",
+  neutral: "Area neutra",
+  scoringFailed: "Conteggio non disponibile. Controlla la connessione e riprova.",
+  retry: "Riprova",
+  moveLimit: "Limite di mosse raggiunto. Passa per terminare la partita.",
+};

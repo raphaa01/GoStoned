@@ -54,6 +54,7 @@ function explanations(
   const region = coordinateRegion(bestMove, input.boardSize);
   const continuation = pv.slice(0, 4).join(" – ");
   const regionCopy = {
+    it: region === "corner" ? "assicura l’angolo in modo efficiente" : region === "side" ? "sviluppa il lato mantenendo i collegamenti" : region === "center" ? "mantiene influenza e iniziativa al centro" : "evita un impegno locale inutile",
     en: region === "corner" ? "secures the corner efficiently" : region === "side" ? "builds from the side while staying connected" : region === "center" ? "keeps influence and initiative in the center" : "avoids an unnecessary local commitment",
     de: region === "corner" ? "sichert die Ecke effizient" : region === "side" ? "baut vom Rand aus auf und bleibt verbunden" : region === "center" ? "behält Einfluss und Initiative im Zentrum" : "vermeidet eine unnötige lokale Festlegung",
     fr: region === "corner" ? "sécurise efficacement le coin" : region === "side" ? "se développe depuis le bord tout en restant connecté" : region === "center" ? "conserve l'influence et l'initiative au centre" : "évite un engagement local inutile",
@@ -64,6 +65,7 @@ function explanations(
     ky: region === "corner" ? "бурчту натыйжалуу бекемдейт" : region === "side" ? "байланышты сактап, четтен өнүгөт" : region === "center" ? "борбордогу таасирди жана демилгени сактайт" : "керексиз жергиликтүү кармаштан качат",
   } satisfies LocalizedText;
   const sequence = {
+    it: pv.length > 1 ? ` La continuazione prevista inizia con ${continuation}.` : "",
     en: pv.length > 1 ? ` The expected continuation starts ${continuation}.` : "",
     de: pv.length > 1 ? ` Die erwartete Fortsetzung beginnt mit ${continuation}.` : "",
     fr: pv.length > 1 ? ` La suite attendue commence par ${continuation}.` : "",
@@ -75,6 +77,7 @@ function explanations(
   } satisfies LocalizedText;
   if (playedMove === bestMove) {
     return {
+      it: `${bestMove} è la prima scelta di KataGo. Questa mossa ${regionCopy.it} e conserva le probabilità di vittoria della posizione.${sequence.it}`,
       en: `${bestMove} is KataGo's first choice. It ${regionCopy.en} and preserves the position's winning chances.${sequence.en}`,
       de: `${bestMove} ist KataGos erste Wahl. Der Zug ${regionCopy.de} und erhält die Gewinnchancen der Stellung.${sequence.de}`,
       fr: `${bestMove} est le premier choix de KataGo. Ce coup ${regionCopy.fr} et préserve les chances de victoire de la position.${sequence.fr}`,
@@ -88,6 +91,7 @@ function explanations(
   const loss = (winrateLoss * 100).toFixed(1);
   const points = Math.abs(scoreLoss).toFixed(1);
   return {
+    it: `${bestMove} è più forte di ${playedMove}: ${regionCopy.it}. KataGo stima circa ${loss} punti percentuali in più di probabilità di vittoria e ${points} punti di punteggio in più per il giocatore al turno.${sequence.it}`,
     en: `${bestMove} is stronger than ${playedMove}: it ${regionCopy.en}. KataGo estimates about ${loss} percentage points more winning chance and ${points} points more score for the player to move.${sequence.en}`,
     de: `${bestMove} ist stärker als ${playedMove}: Der Zug ${regionCopy.de}. KataGo schätzt etwa ${loss} Prozentpunkte mehr Gewinnchance und ${points} Punkte mehr Ergebnis für den Spieler am Zug.${sequence.de}`,
     fr: `${bestMove} est plus fort que ${playedMove} : ce coup ${regionCopy.fr}. KataGo estime environ ${loss} points de pourcentage de chances de victoire et ${points} points de score supplémentaires pour le joueur au trait.${sequence.fr}`,
@@ -104,6 +108,7 @@ function emptySummary(): Record<MoveClassification, number> {
 }
 
 const previewExplanation: LocalizedText = {
+  it: "Stima rapida della posizione. Non è ancora disponibile un suggerimento verificato per questa mossa.",
   en: "Quick position estimate. No searched move recommendation is available for this move yet.",
   de: "Schnelle Stellungsbewertung. Für diesen Zug liegt noch keine geprüfte Zugempfehlung vor.",
   fr: "Estimation rapide de la position. Aucune recommandation de coup approfondie n’est encore disponible.",

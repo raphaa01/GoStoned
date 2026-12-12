@@ -29,7 +29,8 @@ test("recognizes only supported locale values", () => {
   assert.equal(isLocale("ja"), true);
   assert.equal(isLocale("ko"), true);
   assert.equal(isLocale("ky"), true);
-  assert.equal(isLocale("it"), false);
+  assert.equal(isLocale("it"), true);
+  assert.equal(isLocale("pt"), false);
   assert.equal(isLocale("../de"), false);
 });
 
@@ -38,6 +39,7 @@ test("uses Accept-Language quality values only as an initial locale hint", () =>
   assert.equal(preferredLocale("de;q=0.5,en;q=0.9"), "en");
   assert.equal(preferredLocale("fr-FR;q=1,de;q=0"), "fr");
   assert.equal(preferredLocale("ko-KR,ja;q=0.8"), "ko");
+  assert.equal(preferredLocale("it-IT,it;q=0.9,en;q=0.8"), "it");
   assert.equal(preferredLocale("de;q=broken,en;q=0.7"), "en");
   assert.equal(preferredLocale(null), "en");
 });

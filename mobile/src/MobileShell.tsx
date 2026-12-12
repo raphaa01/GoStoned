@@ -4,11 +4,12 @@ import { type ReactNode, useEffect } from "react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { TournamentNotice } from "@/components/tournaments/TournamentNotice";
 import { getMobileCopy } from "@/lib/i18n/mobile";
+import { stripLocalePrefix } from "@/lib/i18n/routing";
 import { usePathname } from "./next-navigation";
 import { updateNativeChrome } from "./nativeChrome";
 
 function routeIsActive(pathname: string, route: string) {
-  const normalized = pathname.replace(/^\/(?:de|fr|es|zh|ja|ko|ky)(?=\/|$)/, "") || "/";
+  const normalized = stripLocalePrefix(pathname);
   if (route === "/") return normalized === "/";
   return normalized === route || normalized.startsWith(`${route}/`);
 }

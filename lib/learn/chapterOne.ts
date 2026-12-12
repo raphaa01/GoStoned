@@ -276,10 +276,101 @@ const de: ChapterOneCopy = {
 };
 
 export function chapterOneCopy(locale: Locale): ChapterOneCopy {
+  if (locale === "it") return it;
   if (locale === "de") return de;
   if (locale === "ky") return kyChapterOne;
   return en;
 }
+
+const it: ChapterOneCopy = {
+  chapterLabel: "Capitolo 1",
+  backToPath: "Torna al percorso",
+  lockedLesson: "Completa prima la lezione precedente",
+  kicker: "Percorso per principianti",
+  title: "Le basi del Go.",
+  description: "Sei brevi esercizi. Impara ogni regola direttamente sul tavoliere.",
+  stepLabel: "Passo",
+  progressLabel: "I tuoi progressi",
+  resetProgress: "Ricomincia",
+  lessonNavigation: "Passi della lezione per principianti",
+  boardLabel: "Tavoliere di allenamento",
+  blackToPlay: "Tocca al Nero",
+  markLiberties: "Trova le libertà",
+  instructionLabel: "Sul tavoliere",
+  hint: "Mostra suggerimento",
+  hideHint: "Nascondi suggerimento",
+  restartLesson: "Ricomincia il passo",
+  previousLesson: "Indietro",
+  nextLesson: "Prossimo passo",
+  finishChapter: "Prova il 9×9",
+  chapterComplete: "Lezione per principianti completata",
+  chapterCompleteBody: "Ora conosci le basi: posare pietre, contare libertà, catturare, collegare e circondare territorio.",
+  playNine: "Prova una partita su 9×9",
+  occupiedPoint: "C’è già una pietra su questo punto.",
+  libertyProgress: "Corretto: {count} di 4 libertà trovate.",
+  emptyPoint: "Intersezione vuota {coordinate}",
+  blackStone: "Pietra nera in {coordinate}",
+  whiteStone: "Pietra bianca in {coordinate}",
+  suggestedPoint: "Mossa suggerita in {coordinate}",
+  territoryPoint: "Punto da circondare in {coordinate}",
+  libertyPoint: "Libertà segnata in {coordinate}",
+  lessons: {
+    place: {
+      shortTitle: "Posa una pietra",
+      title: "Posa la tua prima pietra.",
+      summary: "Nero e Bianco posano a turno pietre sulle intersezioni. Il Nero inizia. Una pietra posata resta al suo posto finché non viene catturata.",
+      instruction: "Posa una pietra nera sul punto centrale segnato.",
+      hint: "Scegli l’intersezione al centro del tavoliere.",
+      wrong: "Usa l’intersezione segnata al centro.",
+      success: "Bene. Le pietre si posano sulle intersezioni, non dentro i quadrati."
+    },
+    liberties: {
+      shortTitle: "Libertà",
+      title: "Trova le libertà.",
+      summary: "Una libertà è un punto vuoto direttamente sopra, sotto, a sinistra o a destra di una pietra. I punti diagonali non contano.",
+      instruction: "Trova tutte e quattro le libertà della pietra nera toccandole una dopo l’altra.",
+      hint: "Segui le quattro linee che partono dalla pietra.",
+      wrong: "Questa non è una libertà. Contano solo i punti vuoti adiacenti collegati da una linea.",
+      success: "Esattamente quattro. Una pietra sola al centro inizia con quattro libertà."
+    },
+    capture: {
+      shortTitle: "Cattura",
+      title: "Cattura una pietra.",
+      summary: "La pietra bianca ha una sola libertà rimasta. Una pietra o un gruppo con una libertà è in atari.",
+      instruction: "Gioca con il Nero sull’ultima libertà del Bianco. La pietra bianca verrà rimossa dal tavoliere.",
+      hint: "L’ultimo punto libero è direttamente sotto la pietra bianca.",
+      wrong: "Trova l’unico punto vuoto direttamente accanto alla pietra bianca.",
+      success: "Catturata. Una pietra senza libertà viene rimossa dal tavoliere."
+    },
+    escape: {
+      shortTitle: "Fuggi",
+      title: "Salva una pietra.",
+      summary: "Questa volta la tua pietra nera ha una sola libertà. Se il Bianco la occupa alla prossima mossa, il Nero viene catturato.",
+      instruction: "Estendi il Nero sull’ultima libertà. Le due pietre collegate otterranno nuove libertà.",
+      hint: "Gioca direttamente sotto la pietra nera.",
+      wrong: "Gioca sull’ultima libertà della pietra nera prima che il Bianco la occupi.",
+      success: "Salvata. La nuova pietra si collega alla prima e dà più libertà al gruppo."
+    },
+    connect: {
+      shortTitle: "Collega",
+      title: "Collega le tue pietre.",
+      summary: "Le pietre che si toccano lungo una linea formano un gruppo. Le pietre separate diagonalmente restano gruppi distinti.",
+      instruction: "Posa una pietra nera nello spazio tra le due pietre per unirle in un gruppo.",
+      hint: "Gioca esattamente tra le due pietre nere.",
+      wrong: "Posa la pietra nello spazio tra le due pietre nere.",
+      success: "Collegate. Ora tutte e tre le pietre formano un gruppo e condividono le libertà."
+    },
+    territory: {
+      shortTitle: "Territorio",
+      title: "Circonda territorio.",
+      summary: "Quando entrambi passano, si conta il punteggio. I punti vuoti chiusi e le pietre catturate contribuiscono al risultato.",
+      instruction: "Chiudi lo spazio sotto il punto segnato per circondare un punto di territorio.",
+      hint: "Gioca direttamente sotto il punto centrale segnato.",
+      wrong: "Chiudi lo spazio sotto il punto segnato.",
+      success: "Corretto. Ora il punto vuoto segnato è circondato dal Nero."
+    },
+  },
+};
 
 export function lessonPositionKey(position: Position): string {
   return `${position.x}:${position.y}`;

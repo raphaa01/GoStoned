@@ -17,6 +17,21 @@ const en = {
 };
 
 const copy: Partial<Record<Locale, typeof en>> = {
+  it: {
+    show: "Mostra codice QR",
+    scan: "Scansiona codice QR",
+    showHint: "Fai scansionare il tuo tavoliere all’altro giocatore per ricevere una richiesta di amicizia.",
+    scanHint: "Punta la fotocamera sul codice QR GoStone di un altro giocatore.",
+    qrImage: "Il tuo codice QR di amicizia GoStone su un tavoliere di Go",
+    cameraError: "Fotocamera non disponibile. Puoi scansionare un’immagine.",
+    image: "Scansiona un’immagine",
+    invalid: "Nessun codice QR di amicizia GoStone trovato.",
+    expired: "Questo codice QR è scaduto. Chiedi al giocatore di mostrarne uno nuovo.",
+    own: "Questo è il tuo codice QR.",
+    alreadyFriends: "Siete già amici.",
+    sending: "Invio della richiesta di amicizia…",
+    refresh: "Mostra un nuovo codice"
+  },
   de: {
     show: "QR-Code zeigen",
     scan: "QR-Code scannen",
