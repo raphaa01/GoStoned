@@ -5,6 +5,8 @@ test("Italian website selection saves the locale and preserves the current route
   await installHarness(page);
   await page.route("**/api/locale", route => route.continue());
   await page.goto("/privacy?source=language#appearance");
+  await expect(page.locator(".sidebar-account-loading")).toHaveCount(0);
+  await expect(page.locator(".web-navigation")).toHaveAttribute("data-layout", /^(wide|overflow|compact)$/);
   const menu = page.getByRole("button", { name: "Open menu", exact: true });
   if (await menu.isVisible()) await menu.click();
   await page.locator(".language-menu-trigger:visible").click();

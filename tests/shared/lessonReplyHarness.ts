@@ -3,17 +3,13 @@ import { mkdir } from "node:fs/promises";
 import { installHarness } from "./boardDesignHarness";
 import { lessonById } from "../../lib/learn/curriculum";
 import { emptyLearnProgress, learnStepBookmark, LEARN_LESSON_IDS, type LearnLessonId } from "../../lib/learn/progress";
+import { installAccountSession } from "./authenticatedAccount";
 
 export function registerLessonReplyTests(mobile: boolean) {
   async function openLesson(page: Page, id: LearnLessonId, initialStep = 1) {
     if (!mobile) {
       // The website's server-side gate requires a real disposable PostgreSQL session.
-      const identity = crypto.randomUUID().replaceAll("-", "");
-      const registered = await page.request.post("/api/auth/register", { headers: { "x-gostone-community-rules": "2026-10-30" }, data: {
-        username: `reply_${identity.slice(0, 10)}`, email: `${identity}@example.test`, password: crypto.randomUUID(),
-        startingStrength: "unspecified", knownRank: null, boardPlacement: "direct",
-      } });
-      expect(registered.status()).toBe(201);
+      await installAccountSession(page.context(), test.info().project.use.baseURL);
     }
     await installHarness(page);
     const bookmark = learnStepBookmark(id, initialStep, lessonById(id).steps[initialStep].id);
