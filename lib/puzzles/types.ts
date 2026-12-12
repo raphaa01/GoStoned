@@ -1,8 +1,9 @@
-import type { Board, BoardSize, Stone } from "@/lib/game/types";
+import type { Board, BoardSize, Position, Stone } from "@/lib/game/types";
 import type { LocalizedText } from "@/lib/i18n/config";
 
 export type PuzzleKind = "daily" | "practice";
 export type PuzzleDifficulty = "beginner" | "intermediate" | "advanced";
+export type LabPuzzleEstimate = { kyu: number; dan: null; elo: number; eloScale: string; uncertaintyElo: number };
 export const CURATED_PUZZLE_CATEGORIES = [
   "life_and_death",
   "tesuji",
@@ -70,8 +71,11 @@ export type PuzzleView = {
   variationRevision: number;
   solution: PuzzleSolution | null;
   viewportSize?: number;
+  viewport?: Position & { size: number };
   goal?: LocalizedText;
   targetStones?: Array<{ x: number; y: number }>;
+  secondaryTargetStones?: Position[];
+  labEstimate?: LabPuzzleEstimate;
   puzzleRating?: number;
 };
 

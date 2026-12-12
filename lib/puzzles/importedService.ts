@@ -19,7 +19,11 @@ function puzzleSolution(puzzle: ImportedPuzzle, line = puzzle.paths[0].line): Pu
 }
 function puzzleView(puzzle: ImportedPuzzle, row: AttemptRow | undefined, mode: PuzzleKind, date: string): PuzzleView {
   const progress = row?.variation_progress ?? [];
-  return { id: row?.id ?? puzzle.id, kind: mode, category: null, rankKyu: puzzle.rankKyu, collectionOrder: puzzle.order, dailyDate: mode === "daily" ? date : null, boardSize: 19, toPlay: puzzle.toPlay, board: puzzle.board, difficulty: puzzle.rankKyu >= 21 ? "beginner" : puzzle.rankKyu >= 10 ? "intermediate" : "advanced", publishedAt: "2026-10-07T00:00:00.000Z", attemptCount: row?.attempt_count ?? 0, solved: row?.solved ?? false, firstAttemptCorrect: row?.first_attempt_correct ?? null, variationProgress: progress, variationRevision: row?.variation_revision ?? 0, solution: row?.solved ? puzzleSolution(puzzle, progress) : null, viewportSize: puzzle.viewportSize, goal: puzzle.goal, targetStones: puzzle.target };
+  const viewport = puzzle.viewportOrigin && { ...puzzle.viewportOrigin, size: puzzle.viewportSize };
+  return { id: row?.id ?? puzzle.id, kind: mode, category: null, rankKyu: puzzle.rankKyu, collectionOrder: puzzle.order, dailyDate: mode === "daily" ? date : null, boardSize: 19, toPlay: puzzle.toPlay, board: puzzle.board, difficulty: puzzle.rankKyu >= 21 ? "beginner" : puzzle.rankKyu >= 10 ? "intermediate" : "advanced", publishedAt: viewport ? "2026-12-12T00:00:00.000Z" : "2026-10-07T00:00:00.000Z", attemptCount: row?.attempt_count ?? 0, solved: row?.solved ?? false, firstAttemptCorrect: row?.first_attempt_correct ?? null, variationProgress: progress, variationRevision: row?.variation_revision ?? 0, solution: row?.solved ? puzzleSolution(puzzle, progress) : null,
+    // Older installed clients display the full board for an offset crop.
+    viewportSize: viewport ? undefined : puzzle.viewportSize, viewport, goal: puzzle.goal,
+    targetStones: [...puzzle.target, ...(puzzle.secondaryTarget ?? [])], secondaryTargetStones: puzzle.secondaryTarget, labEstimate: puzzle.labEstimate };
 }
 async function ensureImportedCatalog(entries: CatalogEntry[]) {
   // Existing catalog rows and their attempts remain untouched as an archive.

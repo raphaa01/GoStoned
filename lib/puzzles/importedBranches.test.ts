@@ -5,7 +5,7 @@ import { IMPORTED_PUZZLES } from "./importedCatalog";
 import { attemptImportedPuzzle } from "./importedService";
 import type { PuzzlePly } from "./types";
 
-test("all 183 supplied solution and wrong paths finish correctly, including refutations with forced passes", async () => {
+test("every supplied solution and both wrong paths finish correctly, including refutations with forced passes", async () => {
   let progress: PuzzlePly[] = [];
   let revision = 0;
   let solved = false;

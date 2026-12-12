@@ -188,6 +188,7 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
 
   const viewportSize = useMemo(() => {
     if (!puzzle) return undefined;
+    if (puzzle.viewport) return puzzle.viewport.size;
     const baseSize = puzzle.viewportSize ?? (puzzle.category?.startsWith("gokyo_") ? localPuzzleViewportSize(puzzle.board) : undefined);
     if (!baseSize) return undefined;
     const line = replay?.line ?? visibleLine;
@@ -428,7 +429,9 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
                 previewColor={puzzle.toPlay}
                 precisionRevision={`puzzle:${puzzle.id}:${puzzle.variationRevision}:${visibleLine.length}:${replay !== null}`}
                 viewportSize={viewportSize}
+                viewportOrigin={puzzle.viewport}
                 targetStones={puzzle.targetStones}
+                secondaryTargetStones={puzzle.secondaryTargetStones}
               />
             </div>
 

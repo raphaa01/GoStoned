@@ -37,7 +37,9 @@ type GoBoardProps = {
   precisionRevision: string;
   hintMove?: Position | null;
   viewportSize?: number;
+  viewportOrigin?: Position;
   targetStones?: Position[];
+  secondaryTargetStones?: Position[];
   markedIntersections?: Position[];
   territory?: { black: Position[]; white: Position[] };
 };
@@ -121,7 +123,9 @@ export function GoBoard({
   precisionRevision,
   hintMove = null,
   viewportSize,
+  viewportOrigin,
   targetStones = [],
+  secondaryTargetStones = [],
   markedIntersections = [],
   territory,
 }: GoBoardProps) {
@@ -153,6 +157,8 @@ export function GoBoard({
     return firstStone >= 0 ? firstStone : 0;
   });
   const visibleBoardSize = Math.min(boardSize, Math.max(2, viewportSize ?? boardSize));
+  const originX = Math.min(viewportOrigin?.x ?? 0, boardSize - visibleBoardSize);
+  const originY = Math.min(viewportOrigin?.y ?? 0, boardSize - visibleBoardSize);
   const gridLines = Array.from({ length: visibleBoardSize });
   const gridPosition = (value: number) => `${(value / (visibleBoardSize - 1)) * 100}%`;
   const intersectionPosition = (value: number) =>
@@ -162,6 +168,7 @@ export function GoBoard({
     ) * 100}%`;
   const deadStoneKeys = new Set(deadStones.map(({ x, y }) => `${x}:${y}`));
   const targetStoneKeys = new Set(targetStones.map(({ x, y }) => `${x}:${y}`));
+  const secondaryTargetKeys = new Set(secondaryTargetStones.map(({ x, y }) => `${x}:${y}`));
   const markedPointKeys = new Set(markedIntersections.map(({ x, y }) => `${x}:${y}`));
   const blackTerritory = new Set(territory?.black.map(({ x, y }) => `${x}:${y}`));
   const whiteTerritory = new Set(territory?.white.map(({ x, y }) => `${x}:${y}`));
@@ -171,7 +178,8 @@ export function GoBoard({
   const positionAt = (clientX: number, clientY: number) => {
     const board = boardRef.current;
     if (!board) return null;
-    return boardPositionFromClientPoint(clientX, clientY, board.getBoundingClientRect(), visibleBoardSize);
+    const position = boardPositionFromClientPoint(clientX, clientY, board.getBoundingClientRect(), visibleBoardSize);
+    return position && { x: position.x + originX, y: position.y + originY };
   };
 
   const preciseTouchEnabled = () => boardPlacement === "zoom"
@@ -193,7 +201,7 @@ export function GoBoard({
   useEffect(() => {
     clearTouchGesture();
     touchLensRef.current = null;
-  }, [precisionRevision, visibleBoardSize, disabled, interactionMode, boardPlacement]);
+  }, [precisionRevision, visibleBoardSize, originX, originY, disabled, interactionMode, boardPlacement]);
 
   useEffect(() => {
     const board = boardRef.current;
@@ -219,7 +227,7 @@ export function GoBoard({
     };
     touchLensRef.current = lens;
     setTouchLens(lens);
-    setFocusIndex(position.y * visibleBoardSize + position.x);
+    setFocusIndex((position.y - originY) * visibleBoardSize + position.x - originX);
   }
 
   const handleBoardPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -392,14 +400,16 @@ export function GoBoard({
           <span
             className="board-line board-line--vertical"
             key={`vertical-${index}`}
-            style={{ left: gridPosition(index) }}
+            style={{ left: gridPosition(index), top: viewportOrigin && originY > 0 ? "-4%" : undefined,
+              bottom: viewportOrigin && originY + visibleBoardSize < boardSize ? "-4%" : undefined }}
           />
         ))}
         {gridLines.map((_, index) => (
           <span
             className="board-line board-line--horizontal"
             key={`horizontal-${index}`}
-            style={{ top: gridPosition(index) }}
+            style={{ top: gridPosition(index), left: viewportOrigin && originX > 0 ? "-4%" : undefined,
+              right: viewportOrigin && originX + visibleBoardSize < boardSize ? "-4%" : undefined }}
           />
         ))}
       </div>
@@ -410,7 +420,7 @@ export function GoBoard({
             key={`column-${x}`}
             style={{ left: intersectionPosition(x) }}
           >
-            {goColumnLabel(boardSize, x)}
+            {goColumnLabel(boardSize, x + originX)}
           </span>
         ))}
         {gridLines.map((_, y) => (
@@ -419,17 +429,19 @@ export function GoBoard({
             key={`row-label-${y}`}
             style={{ top: intersectionPosition(y) }}
           >
-            {boardSize - y}
+            {boardSize - y - originY}
           </span>
         ))}
       </div>
       <div
         className="go-board-points"
       >
-        {gridLines.map((_, y) => (
-          <div aria-rowindex={y + 1} key={`row-${y}`} role="row">
-            {gridLines.map((__, x) => {
-              const index = y * visibleBoardSize + x;
+        {gridLines.map((_, row) => (
+          <div aria-rowindex={row + 1} key={`row-${row}`} role="row">
+            {gridLines.map((__, column) => {
+              const x = column + originX;
+              const y = row + originY;
+              const index = row * visibleBoardSize + column;
               const serverStone = boardState[y]?.[x] ?? null;
               const pendingStone = !serverStone
                 && pendingMove?.x === x
@@ -456,7 +468,7 @@ export function GoBoard({
               };
               return (
                 <button
-                  aria-colindex={x + 1}
+                  aria-colindex={column + 1}
                   aria-disabled={!actionable}
                   aria-label={
                     interactionMode === "mark-dead" && stone
@@ -536,12 +548,13 @@ export function GoBoard({
                     buttonRefs.current[index] = node;
                   }}
                   role="gridcell"
-                  style={{ left: intersectionPosition(x), top: intersectionPosition(y) }}
+                  style={{ left: intersectionPosition(column), top: intersectionPosition(row) }}
                   tabIndex={focusIndex === index ? 0 : -1}
                   type="button"
                 >
                   {stone && <span className={`stone stone--${stone}`} />}
-                  {stone && targetStoneKeys.has(`${x}:${y}`) ? <span aria-hidden="true" className={`puzzle-target-mark puzzle-target-mark--${stone}`} /> : null}
+                  {stone && (targetStoneKeys.has(`${x}:${y}`) || secondaryTargetKeys.has(`${x}:${y}`))
+                    ? <span aria-hidden="true" className={`puzzle-target-mark puzzle-target-mark--${stone}`} style={secondaryTargetKeys.has(`${x}:${y}`) ? { borderRadius: "50%" } : undefined} /> : null}
                   {!stone && markedPointKeys.has(`${x}:${y}`) ? <span aria-hidden="true" className="coach-point-mark" /> : null}
                   {territoryOwner ? <span aria-hidden="true" className={`territory-mark territory-mark--${territoryOwner}`} data-territory={territoryOwner} /> : null}
                   {markedDead ? (

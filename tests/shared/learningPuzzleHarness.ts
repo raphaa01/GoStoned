@@ -116,4 +116,52 @@ export function registerLearningPuzzleTests(mobile: boolean) {
     await expect(page.getByText("about 5 kyu",{exact:true}).first()).toBeVisible();
     await assertNoOverflow(page);
   });
+
+  test("an approved rescue uses both marked groups and submits full-board coordinates from its crop", async ({ page }) => {
+    await installHarness(page);
+    const source = IMPORTED_PUZZLES.find((puzzle) => puzzle.viewportOrigin && puzzle.secondaryTarget?.length
+      && puzzle.goal.en.startsWith("Connect the weak group"))!;
+    const origin = source.viewportOrigin!;
+    const line = source.paths[0].line;
+    const view: PuzzleView = {
+      id: source.id, kind: "practice", category: null, rankKyu: source.rankKyu, collectionOrder: source.order,
+      dailyDate: null, boardSize: 19, toPlay: source.toPlay, board: source.board, difficulty: "intermediate",
+      publishedAt: "2026-12-12T00:00:00Z", attemptCount: 0, solved: false, firstAttemptCorrect: null,
+      variationProgress: [], variationRevision: 0, solution: null, goal: source.goal,
+      viewport: { ...origin, size: source.viewportSize }, targetStones: [...source.target, ...source.secondaryTarget!],
+      secondaryTargetStones: source.secondaryTarget, labEstimate: source.labEstimate,
+    };
+    await page.route("**/api/puzzles**", async (route) => {
+      if (route.request().method() === "POST") {
+        const move = route.request().postDataJSON();
+        const ply = line[move.revision * 2];
+        expect({ x: move.x, y: move.y }).toEqual({ x: ply.x, y: ply.y });
+        const progress = line.slice(0, move.revision * 2 + 2);
+        const solved = progress.length === line.length;
+        await route.fulfill({ json: { ok: true, actor: USER.playerKey, attempt: {
+          puzzleId: source.id, correct: true, outcome: solved ? "solved" : "continue", solved,
+          attemptCount: move.revision + 1, firstAttemptCorrect: solved ? true : null, variationProgress: progress,
+          variationRevision: move.revision + 1, displayLine: progress, displayLineIsComplete: true, feedback: null,
+          solution: solved ? { ...line[0], line, explanation: source.paths[0].explanation } : null,
+        } } });
+        return;
+      }
+      await route.fulfill({ json: { ok: true, actor: USER.playerKey, status: "ready", mode: "practice",
+        expectedPerCategory: 0, categoryCounts: {}, dailyCycleLength: IMPORTED_PUZZLES.length, puzzles: [view] } });
+    });
+    await page.goto("/puzzles?mode=practice");
+    const board = page.locator(".go-board");
+    const puzzleRegion = page.getByRole("region", { name: "Find the strongest move.", exact: true });
+    await expect(board).toHaveAttribute("data-visible-size", String(source.viewportSize));
+    await expect(board.locator(".puzzle-target-mark")).toHaveCount(view.targetStones!.length);
+    await expect(page.getByText(source.goal.en, { exact: true })).toBeVisible();
+    for (const ply of line.filter((move) => move.color === source.toPlay)) {
+      const cell = board.getByRole("row").nth(ply.y - origin.y).getByRole("gridcell").nth(ply.x - origin.x);
+      await expect(cell).toHaveAccessibleName(new RegExp(ply.move, "i"));
+      await Promise.all([page.waitForResponse((response) => response.url().endsWith("/attempt")), cell.click()]);
+      await expect(puzzleRegion).toHaveAttribute("aria-busy", "false");
+    }
+    await expect(page.getByText("Correct.", { exact: true })).toBeVisible();
+    await assertNoOverflow(page);
+  });
 }

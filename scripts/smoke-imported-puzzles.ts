@@ -28,7 +28,7 @@ async function verifyProductionConstraintRepair(player: string) {
     await client.query(repair);
     await client.query(repair);
     assert.equal((await readImportedPuzzleHub(player, "daily")).puzzles.length, 1);
-    assert.equal((await readImportedPuzzleHub(player, "practice")).puzzles.length, 61);
+    assert.equal((await readImportedPuzzleHub(player, "practice")).puzzles.length, IMPORTED_PUZZLES.length);
   } finally {
     globalThis.goStonedDbPool = pool;
     await client.query("ROLLBACK");
@@ -46,7 +46,7 @@ async function main() {
     await verifyProductionConstraintRepair(player);
     const archivedBefore = await query<{count:string}>("SELECT count(*)::text AS count FROM puzzles WHERE engine_version <> $1", [IMPORTED_CATALOG_VERSION]);
     const hub = await readImportedPuzzleHub(player, "practice");
-    assert.equal(hub.puzzles.length, 61);
+    assert.equal(hub.puzzles.length, IMPORTED_PUZZLES.length);
     assert.ok(hub.puzzles.every((puzzle)=>puzzle.solution === null && puzzle.variationProgress.length === 0));
     assert.equal(hub.playerPuzzleRating, INITIAL_PUZZLE_RATING);
     assert.equal(hub.puzzles[0].puzzleRating, INITIAL_PUZZLE_RATING);
@@ -87,7 +87,7 @@ async function main() {
     assert.equal(isolated.solved,false);
     const daily=await readImportedPuzzleHub(player,"daily");
     assert.equal(daily.puzzles.length,1);
-    assert.equal(daily.dailyCycleLength,61);
+    assert.equal(daily.dailyCycleLength, IMPORTED_PUZZLES.length);
     const dailySource = dailyImportedPuzzle(daily.puzzles[0].dailyDate!);
     const practiceBeforeDaily = (await readImportedPuzzleHub(player,"practice")).puzzles.find((puzzle)=>puzzle.id===dailySource.id)!;
     assert.notEqual(daily.puzzles[0].id,dailySource.id);
@@ -104,7 +104,7 @@ async function main() {
     assert.deepEqual(practiceAfterDaily,practiceBeforeDaily,"daily progress never overwrites practice attempts");
     const archivedAfter=await query<{count:string}>("SELECT count(*)::text AS count FROM puzzles WHERE engine_version <> $1", [IMPORTED_CATALOG_VERSION]);
     assert.deepEqual(archivedAfter.rows,archivedBefore.rows,"legacy puzzles are preserved");
-    console.log("Imported puzzles: production constraint repair, 61 practice entries, independent daily progress, answer privacy, branches, undo, revisions, persistence and player isolation passed.");
+    console.log(`Imported puzzles: production constraint repair, ${IMPORTED_PUZZLES.length} practice entries, independent daily progress, answer privacy, branches, undo, revisions, persistence and player isolation passed.`);
   } finally {
     await query("DELETE FROM puzzle_attempts WHERE player_key=$1", [player]);
     await query("DELETE FROM users WHERE id=$1", [id]);
