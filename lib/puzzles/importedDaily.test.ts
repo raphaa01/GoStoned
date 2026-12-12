@@ -45,7 +45,7 @@ test("daily loads, persists independently of practice, and is playable again aft
   }
   try {
     const practice = await readImportedPuzzleHub(player, "practice");
-    assert.equal(practice.puzzles.length, 61);
+    assert.equal(practice.puzzles.length, IMPORTED_PUZZLES.length);
     await solve(source.id, true);
     const daily = (await readImportedPuzzleHub(player, "daily")).puzzles[0];
     assert.notEqual(daily.id, source.id);
