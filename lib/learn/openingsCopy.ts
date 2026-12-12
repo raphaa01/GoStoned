@@ -2,6 +2,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { OpeningPhase, OpeningRole } from "./openings";
 
 const tabs: Record<Locale, readonly [string, string]> = {
+  it: ["Percorso di apprendimento", "Aperture"],
   de: ["Lernpfad", "Eröffnungen"],
   en: ["Learning Path", "Openings"],
   es: ["Ruta de aprendizaje", "Aperturas"],
@@ -16,6 +17,7 @@ export type TrainingMode = "mixed" | "weak" | "targeted" | "review";
 export const trainingModes = ["mixed", "weak", "targeted", "review"] as const;
 
 export function openingsCopy(locale: Locale) {
+  if (locale === "it") return italianOpenings;
   const de = locale === "de";
   const [path, openings] = tabs[locale];
   const phases: Record<OpeningPhase, string> = de
@@ -79,3 +81,73 @@ export function openingsCopy(locale: Locale) {
     sources: de ? "Fachliche Quellen" : "Go references",
   };
 }
+
+const italianOpenings = {
+  path: "Percorso di apprendimento",
+  openings: "Aperture",
+  phases: {
+    theory: "Teoria",
+    guided: "Pratica guidata",
+    independent: "Pratica autonoma",
+    transfer: "Applicazione",
+    complete: "Riepilogo"
+  } satisfies Record<OpeningPhase, string>,
+  roles: {
+    invader: "Invasore",
+    defender: "Difensore dell’angolo"
+  } satisfies Record<OpeningRole, string>,
+  modes: {
+    mixed: "Misto",
+    weak: "Punti deboli",
+    targeted: "Mirato",
+    review: "Ripasso dilazionato"
+  } satisfies Record<TrainingMode, string>,
+  rolePrompt: "Gioca la continuazione per questo ruolo.",
+  lessons: "Lezioni",
+  course: "Corso",
+  allLessons: "Tutte le lezioni",
+  allVariants: "Tutte le varianti",
+  bothRoles: "Entrambi i ruoli",
+  unlocked: "Sbloccato",
+  finished: "Completato",
+  locked: "Completa prima la lezione precedente",
+  start: "Inizia corso",
+  resume: "Continua corso",
+  revisit: "Rivedi lezioni",
+  back: "Torna alle aperture",
+  backToCourse: "Torna al corso",
+  previous: "Passo precedente",
+  next: "Passo successivo",
+  continue: "Continua",
+  beginPractice: "Inizia la pratica",
+  finish: "Completa lezione",
+  nextLesson: "Prossima lezione",
+  repeat: "Ripeti lezione",
+  training: "Allenamento joseki",
+  startTraining: "Inizia allenamento",
+  anotherRound: "Prossimo round",
+  trainingDone: "Round completato",
+  chooseMode: "Modalità di allenamento",
+  variant: "Variante",
+  chooseRole: "Ruolo",
+  mastery: "Padronanza",
+  hint: "Suggerimento",
+  hintLevel: (level: number) => `Suggerimento ${level} di 4`,
+  shown: "L’intersezione segnata mostra la continuazione dell’esercizio.",
+  solved: "Questa posizione è completata.",
+  reply: "Il trainer sta rispondendo…",
+  unknown: "Questa continuazione non è inclusa nell’esercizio. Riprova tenendo presente l’obiettivo.",
+  other: "Questa continuazione porta a una variante diversa. Gioca la sequenza prevista dall’esercizio.",
+  alternative: "Questa mossa avvia un’alternativa giocabile. L’esercizio riguarda la variante appena mostrata.",
+  situational: "Questa mossa può funzionare in alcune posizioni globali. Qui continua la variante mostrata.",
+  illegal: "Le regole del Go non consentono questa mossa qui.",
+  color: (color: "black" | "white") => color === "black" ? "Nero" : "Bianco",
+  count: (done: number, total: number) => `${done} di ${total} lezioni`,
+  due: (count: number) => `${count} da ripassare`,
+  noDue: "Nessun ripasso previsto al momento.",
+  noMatch: "Nessuna variante sbloccata corrisponde ancora a questi filtri.",
+  result: (errors: number, helps: number) => `Tentativi ${errors} · Suggerimenti ${helps}`,
+  recentlyUnlocked: "Nuove varianti di allenamento",
+  reviewFocus: "Obiettivo del ripasso",
+  sources: "Fonti sul Go",
+};

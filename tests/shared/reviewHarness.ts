@@ -5,6 +5,7 @@ import { replayMoves } from "../../lib/game/goEngine";
 import { captureIncidentMoves } from "../../lib/game/fixtures/captureIncident9x9";
 import { toGtpCoordinate } from "../../lib/analysis/coordinates";
 import { colorContrast } from "./gameReadabilityHarness";
+import { installAccountSession } from "./authenticatedAccount";
 
 async function reviewHarness(page: Page, options: { missing?: boolean; quota?: boolean; failRead?: boolean } = {}) {
   const state = await installHarness(page);
@@ -75,13 +76,8 @@ export function registerReviewTests(authenticatedServer = false, mobile = false)
   async function startAnalysis(page: Page) {
     if (mobile) await page.getByRole("button", { name: "Analyse starten", exact: true }).click();
   }
-  if (authenticatedServer) test.beforeEach(async ({ context }) => {
-    const registered = await context.request.post("/api/auth/register", { headers: { "x-gostone-community-rules": "2026-10-30" }, data: {
-      username: `review_${crypto.randomUUID().slice(0, 8)}`, password: crypto.randomUUID(),
-      email: `${crypto.randomUUID()}@example.test`,
-      startingStrength: "unspecified", knownRank: null, boardPlacement: "direct",
-    } });
-    expect(registered.status()).toBe(201);
+  if (authenticatedServer) test.beforeEach(async ({ context, baseURL }) => {
+    await installAccountSession(context, baseURL);
   });
   test("a new analysis starts once and reopening reuses the saved result", async ({ page }) => {
     const { requests } = await reviewHarness(page, { missing: true });

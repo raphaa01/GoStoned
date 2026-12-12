@@ -14,6 +14,18 @@ type SettingsCopy = {
 };
 
 const COPY: Record<Locale, SettingsCopy> = {
+  it: {
+    title: "Impostazioni",
+    back: "Torna al profilo",
+    appearance: "Aspetto",
+    appearanceBody: "Segui il sistema o scegli il tema chiaro o scuro. La scelta viene salvata su questo dispositivo.",
+    system: "Sistema",
+    light: "Tema chiaro",
+    dark: "Tema scuro",
+    loading: "Caricamento impostazione…",
+    loadFailed: "Impossibile caricare l’impostazione di posa delle pietre.",
+    retry: "Riprova"
+  },
   en: { title: "Settings", back: "Back to profile", appearance: "Appearance", appearanceBody: "Use the system setting or choose light or dark mode. Your choice is saved on this device.", system: "System", light: "Light mode", dark: "Dark mode", loading: "Loading setting…", loadFailed: "The stone placement setting could not be loaded.", retry: "Try again" },
   de: { title: "Einstellungen", back: "Zurück zum Profil", appearance: "Erscheinungsbild", appearanceBody: "Nutze die Systemeinstellung oder wähle den hellen oder dunklen Modus. Deine Auswahl wird auf diesem Gerät gespeichert.", system: "System", light: "Lightmode", dark: "Darkmode", loading: "Einstellung wird geladen…", loadFailed: "Die Einstellung zum Steinesetzen konnte nicht geladen werden.", retry: "Erneut versuchen" },
   fr: { title: "Réglages", back: "Retour au profil", appearance: "Apparence", appearanceBody: "Suivez le système ou choisissez le mode clair ou sombre. Votre choix est enregistré sur cet appareil.", system: "Système", light: "Mode clair", dark: "Mode sombre", loading: "Chargement du réglage…", loadFailed: "Impossible de charger le réglage de pose des pierres.", retry: "Réessayer" },

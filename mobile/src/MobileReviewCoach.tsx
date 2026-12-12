@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import type { ReviewCoachProps } from "@/components/review/AnalysisReview";
 import { getMobileReviewCopy } from "@/lib/i18n/reviewExperience";
+import type { Locale } from "@/lib/i18n/config";
 import { reviewCoachEvidence, type CoachEvidence } from "@/lib/learn/coachEvidence";
 import { createCoachClient } from "@/lib/mobile/coachClient";
 
@@ -13,7 +14,23 @@ function savedModel(german: boolean): CoachModel {
   return saved === "rules" || saved === "neural" ? saved : german ? "neural" : "rules";
 }
 
-function coachAdvice(evidence: CoachEvidence, bestMove: string | null, german: boolean): string {
+function coachAdvice(evidence: CoachEvidence, bestMove: string | null, locale: Locale): string {
+  const german = locale === "de";
+  if (locale === "it") {
+    if (evidence.stable && evidence.loss >= 1 && bestMove && bestMove !== "pass") {
+      const loss = new Intl.NumberFormat("it", { maximumFractionDigits: 1 }).format(evidence.loss);
+      return `Considera ${bestMove} come alternativa. KataGo stima una differenza di ${loss} punti.`;
+    }
+    if (evidence.reasons.includes("pass")) return "Prima di passare, controlla se puoi ancora migliorare il risultato.";
+    if (evidence.numbers.captured) return "Dopo una cattura, conta di nuovo le libertà dei gruppi circostanti.";
+    if (evidence.reasons.includes("save")) return "Tieni d’occhio le libertà del gruppo salvato.";
+    if (evidence.reasons.includes("own_threat")) return "Prepara la risposta nel caso in cui questo gruppo venga catturato alla prossima mossa.";
+    if (evidence.reasons.includes("enemy_atari")) return "Leggi le vie di fuga del gruppo minacciato prima di attaccare ancora.";
+    if (evidence.numbers.connected > 1) return "I gruppi collegati condividono le libertà. Controlla se sono al sicuro insieme.";
+    if (evidence.reasons.includes("opening_corner")) return "Confronta lo sviluppo da questo angolo in entrambe le direzioni.";
+    if (evidence.stable) return "La valutazione resta simile. Confronta la mossa con il punto libero più grande.";
+    return "Leggi la risposta probabile e controlla quale gruppo avrà bisogno di aiuto.";
+  }
   if (evidence.stable && evidence.loss >= 1 && bestMove && bestMove !== "pass") {
     const loss = new Intl.NumberFormat(german ? "de" : "en", { maximumFractionDigits: 1 }).format(evidence.loss);
     return german ? `Prüfe ${bestMove} als Alternative. KataGo schätzt den Unterschied auf ${loss} Punkte.`
@@ -75,12 +92,12 @@ export default function MobileReviewCoach({ game, move, before, after, playing }
         setModel(selected);
         localStorage.setItem(MODEL_PREFERENCE, selected);
       }}>
-        <option value="neural">{copy.neuralModel}{german ? "" : " (Deutsch)"}</option>
+        <option value="neural">{copy.neuralModel}{german ? "" : locale === "it" ? " (tedesco)" : " (Deutsch)"}</option>
         <option value="rules">{copy.rulesModel}</option>
       </select>
     </label>
     <p aria-live={playing ? "off" : "polite"} lang={neuralText ? "de" : undefined}>
-      {neuralText ?? coachAdvice(evidence, bestMove, german)}
+      {neuralText ?? coachAdvice(evidence, bestMove, locale)}
     </p>
   </div>;
 }

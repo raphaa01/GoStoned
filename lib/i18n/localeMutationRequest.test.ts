@@ -125,7 +125,7 @@ test("locale mutation rejects malformed JSON and an inexact object contract", as
     "[]",
     "\"de\"",
     "{}",
-    JSON.stringify({ locale: "it" }),
+    JSON.stringify({ locale: "pt" }),
     JSON.stringify({ locale: "de", padding: "" }),
     '{"locale":"de","__proto__":null}',
     new Uint8Array([0xc3, 0x28]),

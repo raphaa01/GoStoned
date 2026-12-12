@@ -11,6 +11,34 @@ const deNames: Record<BoardDesignId, string> = {
 };
 
 export function getBoardDesignCopy(locale: Locale) {
+  if (locale === "it") return {
+    title: "Aspetto del tavoliere",
+    names: {
+      default: "Predefinito",
+      "light-oak": "Rovere chiaro",
+      "dark-slate": "Ardesia scura",
+      "white-porcelain": "Porcellana bianca",
+      sage: "Salvia",
+      bordeaux: "Bordeaux",
+      "ink-flow": "Flusso d’inchiostro",
+      orbit: "Orbita",
+      "glacier-glass": "Vetro glaciale",
+      kintsugi: "Kintsugi",
+      volcano: "Vulcano"
+    },
+    selected: "Selezionato",
+    available: "Sbloccato",
+    soon: "In arrivo",
+    unlock: (wins: number) => `Si sblocca con ${wins} vittorie`,
+    progress: (wins: number) => `${wins} vittorie`,
+    loading: "Caricamento aspetti…",
+    saving: "Salvataggio…",
+    saved: "Aspetto del tavoliere salvato.",
+    failed: "Impossibile salvare l’aspetto del tavoliere.",
+    loadFailed: "Impossibile caricare gli aspetti.",
+    retry: "Riprova",
+    close: "Chiudi",
+  };
   return locale === "de" ? {
     title: "Brettdesign", names: deNames, selected: "Ausgewählt", available: "Freigeschaltet", soon: "Coming soon",
     unlock: (wins: number) => `Ab ${wins} Siegen`, progress: (wins: number) => `${wins} Siege`,

@@ -19,8 +19,8 @@ export function MobileLegalLink({ pathname, children, className }: {
       event.preventDefault();
       void Browser.open({ url }).catch(() => setFailed(true));
     }}>{children}</a>
-    {failed ? <p role="alert" lang={locale === "de" ? "de" : "en"}>
-      {locale === "de" ? "Die Seite konnte nicht geöffnet werden. Tippe erneut auf den Link oder öffne diese Adresse in deinem Browser:" : "The page could not be opened. Tap the link again or open this address in your browser:"} {url}
+    {failed ? <p role="alert" lang={locale === "it" ? "it" : locale === "de" ? "de" : "en"}>
+      {locale === "it" ? "Impossibile aprire la pagina. Tocca di nuovo il collegamento o apri questo indirizzo nel browser:" : locale === "de" ? "Die Seite konnte nicht geöffnet werden. Tippe erneut auf den Link oder öffne diese Adresse in deinem Browser:" : "The page could not be opened. Tap the link again or open this address in your browser:"} {url}
     </p> : null}
   </>;
 }
