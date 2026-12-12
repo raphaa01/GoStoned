@@ -15,6 +15,19 @@ const english = {
 };
 
 const copies: Record<Locale, typeof english> = {
+  it: {
+    activeGame: "Termina la partita prima di aprirne l’analisi.",
+    noMoves: "Questa partita non contiene mosse da analizzare.",
+    preview: "Analisi rapida",
+    quality: "Miglioramento dei dettagli",
+    previewNote: "Le prime mosse sono pronte. KataGo continua localmente in background.",
+    qualityNote: "Le stime delle posizioni sono pronte. Ora KataGo verifica le mosse più importanti.",
+    noAlternatives: "Non è ancora disponibile un suggerimento verificato per questa mossa.",
+    bestMove: "Mossa migliore",
+    provisional: "Provvisoria",
+    startNote: "Le prime mosse appaiono come analisi rapida, con un suggerimento e una valutazione provvisoria. Poi KataGo esamina localmente le mosse importanti più a fondo.",
+    progress: "{done} di {total} mosse"
+  },
   en: english,
   de: {
     activeGame: "Schließe zuerst die Partie ab, um sie zu analysieren.",

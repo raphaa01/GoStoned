@@ -25,10 +25,50 @@ const de: typeof en = {
 };
 
 export function getReviewExperienceCopy(locale: Locale): typeof en {
+  if (locale === "it") return {
+    title: "Analisi della partita",
+    back: "Indietro",
+    nextKeyMove: "Prossima mossa chiave",
+    first: "Prima mossa",
+    last: "Ultima mossa",
+    nextMovesPending: "Analisi di altre mosse…",
+    pauseReplay: "Metti in pausa",
+    coach: "Coach",
+    gameComment: "Commento alla mossa",
+    done: "Fatto",
+    summary: "Riepilogo della partita",
+    accuracy: "Precisione",
+    winner: "Vincitore",
+    returnToAnalysis: "Torna all’analisi",
+    initial: "Posizione iniziale",
+    reviewed: "{done} di {total} mosse",
+    partial: "Provvisoria · {done} di {total} mosse",
+    preliminary: "Provvisoria",
+    accuracyHelp: "Precisione GoStone: media di 100 × exp(−max(perdita di punti / 6, perdita di probabilità di vittoria × 4)) sulle mosse valutate. È una stima GoStone, non una valutazione Chess.com.",
+    capturedOne: "{move} cattura una pietra.",
+    captured: "{move} cattura {count} pietre.",
+    connected: "{move} collega gruppi separati.",
+    atari: "Dopo {move}, questo gruppo ha una sola libertà ed è in atari.",
+    saves: "{move} dà più libertà al gruppo e lo libera dall’atari.",
+  };
   return locale === "de" ? de : en;
 }
 
 export function getMobileReviewCopy(locale: Locale) {
+  if (locale === "it") return {
+    finalPosition: "Posizione finale",
+    strength: "Profondità dell’analisi",
+    start: "Avvia analisi",
+    quick: "Rapida",
+    standard: "Standard",
+    high: "Alta",
+    quickHint: "Analisi rapida delle mosse chiave.",
+    standardHint: "Valutazione più precisa delle mosse chiave.",
+    highHint: "Ricerca più profonda delle mosse chiave. Può richiedere più tempo.",
+    coachModel: "Modello del coach",
+    rulesModel: "Basato su regole",
+    neuralModel: "GoStone Coach v5",
+  };
   return locale === "de" ? {
     finalPosition: "Endstellung", strength: "Analysestärke", start: "Analyse starten",
     quick: "Schnell", standard: "Standard", high: "Hoch",

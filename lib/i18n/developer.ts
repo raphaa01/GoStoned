@@ -14,5 +14,10 @@ const COPY = {
 };
 
 export function developerCopy(locale: Locale) {
+  if (locale === "it") return {
+    tag: "DEV",
+    account: "Account sviluppatore",
+    learningAccess: "Accesso di prova: tutte le lezioni sono aperte. I tuoi progressi continuano a contare solo le lezioni risolte."
+  };
   return locale === "de" ? COPY.de : COPY.en;
 }

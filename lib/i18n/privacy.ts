@@ -1,5 +1,6 @@
 import { getCommunityCopy } from "./community";
 import { kyPrivacy } from "./catalogs/ky";
+import { itPrivacy } from "./catalogs/itPrivacy";
 import type { Locale, LocalizedText } from "./config";
 import { getAccountDeletionCopy } from "./accountDeletion";
 
@@ -522,6 +523,7 @@ const recoveryPurpose: LocalizedText = {
 };
 
 export function getPrivacyCopy(locale: Locale): PrivacyCopy {
+  if (locale === "it") return itPrivacy;
   const deletion = getAccountDeletionCopy(locale);
   const moderation = getCommunityCopy(locale);
   const deletionSection = {

@@ -3,6 +3,7 @@ export const LOCALES = [
   { code: "de", nativeName: "Deutsch", openGraphLocale: "de_DE" },
   { code: "fr", nativeName: "Français", openGraphLocale: "fr_FR" },
   { code: "es", nativeName: "Español", openGraphLocale: "es_ES" },
+  { code: "it", nativeName: "Italiano", openGraphLocale: "it_IT" },
   { code: "zh", nativeName: "简体中文", openGraphLocale: "zh_CN" },
   { code: "ja", nativeName: "日本語", openGraphLocale: "ja_JP" },
   { code: "ko", nativeName: "한국어", openGraphLocale: "ko_KR" },
@@ -10,7 +11,8 @@ export const LOCALES = [
 ] as const;
 
 export type Locale = (typeof LOCALES)[number]["code"];
-export type LocalizedText = Record<Exclude<Locale, "ky">, string> & Partial<Record<"ky", string>>;
+// Persisted analysis and puzzle records may predate these languages.
+export type LocalizedText = Record<Exclude<Locale, "ky" | "it">, string> & Partial<Record<"ky" | "it", string>>;
 
 export const SUPPORTED_LOCALES = LOCALES.map(({ code }) => code) as Locale[];
 export const DEFAULT_LOCALE: Locale = "en";

@@ -1,6 +1,11 @@
 import type { Locale } from "./config";
 
 const copy: Record<Locale, { uncertain: string; alive: string; dead: string }> = {
+  it: {
+    uncertain: "Controlla i gruppi incerti",
+    alive: "Vivo",
+    dead: "Morto"
+  },
   en: { uncertain: "Review unclear groups", alive: "Alive", dead: "Dead" },
   de: { uncertain: "Unklare Gruppen prüfen", alive: "Lebend", dead: "Tot" },
   fr: { uncertain: "Vérifier les groupes incertains", alive: "Vivant", dead: "Mort" },

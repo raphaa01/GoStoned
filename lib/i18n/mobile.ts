@@ -93,5 +93,50 @@ const german: MobileCopy = {
 };
 
 export function getMobileCopy(locale: Locale): MobileCopy {
-  return locale === "de" ? german : english;
+  return locale === "it" ? italian : locale === "de" ? german : english;
 }
+
+const italian: MobileCopy = {
+  home: "Inizio",
+  friends: "Amici",
+  play: "Gioca",
+  activeGame: "Partita attiva",
+  continueGame: "Continua",
+  dailyPuzzle: "Problema quotidiano",
+  dailyPuzzleBody: "Trova la mossa più forte sul tavoliere.",
+  solvePuzzle: "Risolvi",
+  statistics: "Le tue statistiche",
+  rating: "Valutazione",
+  ratedGames: "Partite classificate",
+  lastThirtyDays: "Ultimi 30 giorni",
+  startLearning: "Inizia a imparare",
+  continueLearning: "Continua a imparare",
+  learningBasics: "Capitolo 1 · Le basi del Go",
+  lessonsComplete: "{done} di {total} lezioni completate",
+  recentGames: "Partite recenti",
+  allGames: "Tutte le partite",
+  noRecentGames: "Le tue partite completate appariranno qui.",
+  friendRequests: "Richieste di amicizia",
+  onlineFriends: "Amici online",
+  versus: "contro",
+  won: "Vittoria",
+  lost: "Sconfitta",
+  draw: "Pareggio",
+  noResult: "Terminata",
+  appearance: "Aspetto",
+  appearanceBody: "Usa l’impostazione di sistema o scegli un tema fisso.",
+  system: "Sistema",
+  light: "Chiaro",
+  dark: "Scuro",
+  settings: "Impostazioni",
+  legal: "Note legali e privacy",
+  back: "Indietro",
+  signedOutHome: "Gioca, impara e risolvi problemi di Go in uno spazio tranquillo.",
+  signIn: "Accedi",
+  createAccount: "Crea un account",
+  appNavigation: "Navigazione dell’app",
+  profile: "Profilo",
+  loading: "Apertura di GoStone",
+  accountRequired: "Accedi per continuare",
+  accountRequiredBody: "Le tue partite, analisi e amicizie restano collegate al tuo account GoStone.",
+};

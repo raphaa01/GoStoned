@@ -23,6 +23,27 @@ const english = {
 };
 
 const copies: Record<Locale, typeof english> = {
+  it: {
+    ...english,
+    share: "Condividi partita",
+    sharing: "Creazione del collegamento…",
+    copied: "Collegamento copiato",
+    shareFailed: "Impossibile creare il collegamento.",
+    shareText: "Partita di Go terminata",
+    eyebrow: "Partita condivisa",
+    navigation: "Mosse della partita",
+    firstMove: "Vai all’inizio",
+    previousMove: "Mossa precedente",
+    nextMove: "Mossa successiva",
+    lastMove: "Vai alla fine",
+    startPosition: "Inizio",
+    finalPosition: "Posizione finale",
+    openLink: "Apri partita",
+    copyLink: "Copia collegamento",
+    unavailable: "Questa partita condivisa non è disponibile.",
+    loading: "Caricamento partita…",
+    moves: "mosse"
+  },
   en: english,
   de: { ...english, share: "Partie teilen", sharing: "Link wird erstellt …", copied: "Link kopiert", shareFailed: "Link konnte nicht erstellt werden.", shareText: "Fertige Go-Partie", eyebrow: "Geteilte Partie", navigation: "Zugverlauf", firstMove: "Zum Anfang", previousMove: "Vorheriger Zug", nextMove: "Nächster Zug", lastMove: "Zum Endstand", startPosition: "Anfang", finalPosition: "Endstand", openLink: "Partie öffnen", copyLink: "Link kopieren", unavailable: "Diese geteilte Partie ist nicht verfügbar.", loading: "Partie wird geladen …", moves: "Züge" },
   fr: { ...english, share: "Partager la partie", sharing: "Création du lien…", copied: "Lien copié", shareFailed: "Impossible de créer le lien.", shareText: "Partie de go terminée", eyebrow: "Partie partagée", navigation: "Coups de la partie", firstMove: "Aller au début", previousMove: "Coup précédent", nextMove: "Coup suivant", lastMove: "Aller à la fin", startPosition: "Début", finalPosition: "Position finale", openLink: "Ouvrir la partie", copyLink: "Copier le lien", unavailable: "Cette partie partagée est indisponible.", loading: "Chargement de la partie…", moves: "coups" },

@@ -42,11 +42,32 @@ const DE: typeof EN = {
   reference: "Löschbestätigung",
 };
 
-// Other app languages show English instructions with an explicit language tag.
+const IT: typeof EN = {
+  title: "Elimina il tuo account GoStone",
+  action: "Elimina account",
+  dataTitle: "Cosa succede ai tuoi dati",
+  data: "L’eliminazione rimuove definitivamente profilo, credenziali, tutte le sessioni, messaggi, amici, progressi salvati e preferenze. Le partite attive terminano per abbandono. Le partite condivise e le prove immutabili delle valutazioni restano senza profilo o credenziali per preservare la cronologia degli avversari. I backup periodici scadono secondo il ciclo del fornitore.",
+  privacy: "Informativa sulla privacy",
+  inAppTitle: "Elimina account",
+  inAppIntro: "Elimina definitivamente questo account o profilo ospite e i suoi dati personali. Basta confermare qui sotto. Non servono un nuovo account, password, email o contatti con l’assistenza.",
+  consent: "Comprendo che l’eliminazione è definitiva e irreversibile.",
+  sending: "Eliminazione account…",
+  loading: "Caricamento eliminazione account…",
+  failed: "Impossibile completare l’eliminazione dell’account. Riprova.",
+  retry: "Riprova",
+  signIn: "Accedi al tuo account esistente per eliminarlo. Per un profilo ospite usa il dispositivo su cui hai giocato.",
+  signInAction: "Accedi",
+  cancel: "Annulla",
+  completed: "Il tuo account GoStone e i dati personali associati sono stati eliminati. La sessione è stata chiusa.",
+  appleNote: "Se hai usato l’accesso Apple prima che GoStone potesse memorizzare un token di revoca, la vecchia autorizzazione potrebbe ancora apparire nelle impostazioni del tuo account Apple. Puoi rimuoverla lì; il tuo account GoStone è già eliminato.",
+  reference: "Riferimento dell’eliminazione",
+};
+
+// Languages without a translation show English with an explicit language tag.
 export function getAccountDeletionCopy(locale: Locale) {
-  return locale === "de" ? DE : EN;
+  return locale === "it" ? IT : locale === "de" ? DE : EN;
 }
 
-export function accountDeletionLanguage(locale: Locale): "de" | "en" {
-  return locale === "de" ? "de" : "en";
+export function accountDeletionLanguage(locale: Locale): "de" | "en" | "it" {
+  return locale === "it" ? "it" : locale === "de" ? "de" : "en";
 }
