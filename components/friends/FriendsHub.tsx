@@ -3,6 +3,7 @@
 import { CommunityAgreement } from "@/components/auth/CommunityAgreement";
 import { useCommunityConsent } from "@/components/auth/useCommunityConsent";
 import { FriendSafetyActions } from "./FriendSafetyActions";
+import { FriendQrActions } from "./FriendQrActions";
 import { getTournamentsCopy } from "@/lib/i18n/tournaments";
 import { TrophyCase } from "@/components/tournaments/TrophyCase";
 import {
@@ -46,7 +47,7 @@ function displayDate(value: string, locale: string) {
   return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(value));
 }
 
-export function FriendsHub({ tournamentTrophies = false }: { tournamentTrophies?: boolean | "mobile" } = {}) {
+export function FriendsHub({ tournamentTrophies = false, qrToken = null }: { tournamentTrophies?: boolean | "mobile"; qrToken?: string | null } = {}) {
   const { user } = useAuth();
   const { locale, href, dictionary } = useI18n();
   const copy = getFriendsCopy(locale);
@@ -93,6 +94,7 @@ export function FriendsHub({ tournamentTrophies = false }: { tournamentTrophies?
       if (!silent) setError(copy.loadFailed);
     }
   }, [actorHeader, copy.loadFailed, user]);
+  const refreshAfterQr = useCallback(() => void loadDashboard(true), [loadDashboard]);
 
   useEffect(() => {
     let disposed = false;
@@ -296,6 +298,8 @@ export function FriendsHub({ tournamentTrophies = false }: { tournamentTrophies?
       </header>
 
       {error ? <div className="friends-alert" role="alert"><span>{error}</span><Button onClick={() => void loadDashboard()} size="sm" variant="secondary">{copy.retry}</Button></div> : null}
+
+      {user ? <FriendQrActions key={user.playerKey} onSent={refreshAfterQr} playerKey={user.playerKey} qrToken={qrToken} /> : null}
 
       <section className="player-search" aria-labelledby="player-search-title">
         <label htmlFor="friend-search" id="player-search-title">{copy.searchLabel}</label>

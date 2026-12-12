@@ -1,4 +1,5 @@
 import { isSafeInternalPath, stripLocalePrefix } from "@/lib/i18n/routing";
+import { friendQrPath, friendQrToken } from "@/lib/friends/qrLink";
 
 const GAME_PATH = /^\/game\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const REVIEW_GAME_PATH = /^\/review\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -28,6 +29,10 @@ export function safeAccountReturnPath(
   if (typeof value === "string" && isSafeInternalPath(value)) {
     try {
       const parsed = new URL(value, "https://gostone.invalid");
+      if (parsed.origin === "https://gostone.invalid") {
+        const qrToken = friendQrToken(parsed);
+        if (qrToken) return friendQrPath(qrToken);
+      }
       if (
         parsed.origin === "https://gostone.invalid"
         && !parsed.hash

@@ -9,6 +9,7 @@ import { ReviewGuide } from "@/components/review/ReviewGuide";
 import { requireAccountPage } from "@/lib/auth/pageAccess";
 import { safeAccountReturnPath } from "@/lib/auth/returnPath";
 import type { Locale } from "@/lib/i18n/config";
+import { friendQrPath } from "@/lib/friends/qrLink";
 
 export async function AccountProfilePage({ locale }: { locale: Locale }) {
   await requireAccountPage("/profile", locale);
@@ -20,9 +21,10 @@ export async function AccountSettingsPage({ locale }: { locale: Locale }) {
   return <AppShell><SettingsView /></AppShell>;
 }
 
-export async function AccountFriendsPage({ locale }: { locale: Locale }) {
-  await requireAccountPage("/friends", locale);
-  return <AppShell><FriendsHub tournamentTrophies /></AppShell>;
+export async function AccountFriendsPage({ locale, qr }: { locale: Locale; qr?: string | string[] }) {
+  const qrPath = typeof qr === "string" ? friendQrPath(qr) : null;
+  await requireAccountPage(qrPath ?? "/friends", locale);
+  return <AppShell><FriendsHub tournamentTrophies qrToken={qrPath && typeof qr === "string" ? qr : null} /></AppShell>;
 }
 
 export async function AccountLearnPage({ locale }: { locale: Locale }) {

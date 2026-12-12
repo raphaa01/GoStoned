@@ -1,6 +1,7 @@
 import { query, withTransaction } from "@/lib/db";
 import { hasDeveloperAccess } from "@/lib/auth/developerAccess";
-import { GameServiceError, getGameState } from "@/lib/game/gameService";
+import { GameServiceError } from "@/lib/game/gameServiceError";
+import { getReviewGame } from "./guestReviewAccess";
 import {
   type AnalysisJobStatus,
   type AnalysisJobView,
@@ -68,7 +69,7 @@ function assertAnalyzable(game: import("@/lib/game/types").GameState): void {
 }
 
 export async function readGameAnalysis(gameId: string, playerKey: string) {
-  const game = await getGameState(gameId, playerKey);
+  const game = await getReviewGame(gameId, playerKey);
   assertAnalyzable(game);
   const result = await query<AnalysisJobRow>(
     `SELECT id, game_id, game_version, status, attempts, result, progress, error_code,
@@ -81,7 +82,7 @@ export async function readGameAnalysis(gameId: string, playerKey: string) {
 }
 
 export async function queueGameAnalysis(gameId: string, playerKey: string, userId: string) {
-  const game = await getGameState(gameId, playerKey);
+  const game = await getReviewGame(gameId, playerKey);
   assertAnalyzable(game);
   const input = gameAnalysisInput(game);
   const row = await withTransaction(async (client) => {

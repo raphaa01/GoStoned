@@ -45,6 +45,7 @@ const currentSnapshot: ProductionSchemaSnapshot = {
   learnProgressWritable: true,
   openingProgressReady: true,
   puzzleEloReady: true,
+    friendQrAndGuestReviewReady: true,
   analysisPriceVoteConstraint:
     "CHECK ((monthly_price_eur = ANY (ARRAY[3, 5, 8, 12])))",
   analysisPriceVotePrimary: "PRIMARY KEY (user_id)",

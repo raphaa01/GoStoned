@@ -27,6 +27,7 @@ export type ProductionSchemaSnapshot = Readonly<{
   learnProgressWritable: boolean;
   openingProgressReady: boolean;
   puzzleEloReady: boolean;
+  friendQrAndGuestReviewReady: boolean;
   analysisPriceVoteConstraint: string | null;
   analysisPriceVotePrimary: string | null;
   analysisPriceVoteRls: boolean;
@@ -67,6 +68,9 @@ export function validateProductionSchemaContract(
   }
   if (!snapshot.puzzleEloReady) {
     throw new Error("Production database schema is stale: puzzle Elo storage or server permissions; run migration 064.");
+  }
+  if (!snapshot.friendQrAndGuestReviewReady) {
+    throw new Error("Production database schema is stale: guest reviews or friend QR codes; run migrations 065 and 066.");
   }
   if (!snapshot.analysisPriceVoteRls || !snapshot.analysisPriceVoteWritable) {
     throw new Error("Production database schema is stale: analysis price-vote storage or server permissions.");
