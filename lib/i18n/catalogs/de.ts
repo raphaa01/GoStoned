@@ -477,7 +477,7 @@ export const de = {
     chooseVariationMove: "Lies die Variante und wähle deinen nächsten Zug.",
     correct: "Richtig.",
     continueLine: "Gut. Finde jetzt den nächsten Zug.",
-    incorrect: "Noch nicht ganz.",
+    incorrect: "Falsch.",
     undoMove: "Zug zurück",
     hint: "Hinweis anzeigen",
     hintFailed: "Der Hinweis konnte nicht geladen werden.",

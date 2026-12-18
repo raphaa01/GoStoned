@@ -25,7 +25,6 @@ import { applyMove } from "@/lib/game/goEngine";
 import type { Position, Stone } from "@/lib/game/types";
 import { localizedApiError } from "@/lib/i18n/dictionary";
 import {
-  DAILY_PUZZLE_CYCLE_LENGTH,
   type PuzzleAttemptResult,
   type PuzzleAttemptAction,
   type PuzzleHub,
@@ -47,7 +46,6 @@ type Refutation = {
   line: PuzzlePly[];
   start: number;
   shown: number;
-  feedback: string | null;
 };
 
 function lineBoard(base: PuzzleHub["puzzles"][number]["board"], line: readonly PuzzlePly[]) {
@@ -75,7 +73,6 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
   const [hubOwner, setHubOwner] = useState(playerKey);
   const [selectedPuzzleId, setSelectedPuzzleId] = useState<string | null>(null);
   const [selectedPuzzleOwner, setSelectedPuzzleOwner] = useState(playerKey);
-  const [branchFeedback, setBranchFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [refutation, setRefutation] = useState<Refutation | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -166,7 +163,6 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
   const puzzle = mode === "daily"
     ? puzzles[0] ?? null
     : puzzles.find((entry) => selectedPuzzleOwner === playerKey && entry.id === selectedPuzzleId) ?? nextUnsolvedPuzzle(puzzles);
-  const selectedProblemIndex = puzzle ? puzzles.findIndex((entry) => entry.id === puzzle.id) : 0;
 
   const replay = refutation && refutation.playerKey === playerKey && refutation.puzzleId === puzzle?.id && refutation.mode === mode
     ? refutation
@@ -223,7 +219,6 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
     setSelectedPuzzleOwner(playerKey);
     if (action === "play") setPendingMove({ x, y, color: puzzle.toPlay });
     setBusy(true);
-    setBranchFeedback(null);
     setHintMove(null);
     setError(null);
     try {
@@ -239,17 +234,15 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
       assertResponseActor(data.actor, playerKey);
       const priorProgress = puzzle.variationProgress;
       updatePuzzle(data.attempt);
-      const feedback = data.attempt.feedback?.[locale] ?? data.attempt.feedback?.en ?? null;
-      if (data.attempt.outcome === "retry") {
+      if (data.attempt.outcome === "retry" || data.attempt.outcome === "unknown") {
         const line = data.attempt.displayLineIsComplete
           ? data.attempt.displayLine
           : [...priorProgress, ...data.attempt.displayLine];
         const start = Math.min(data.attempt.variationProgress.length, line.length);
         const shown = Math.min(priorProgress.length + 1, line.length);
-        setRefutation({ playerKey, puzzleId: puzzle.id, mode, line, start, shown, feedback });
+        setRefutation({ playerKey, puzzleId: puzzle.id, mode, line, start, shown });
       } else {
         setRefutation(null);
-        setBranchFeedback(feedback);
       }
     } catch (attemptError) {
       if (redirectAccountFailure(attemptError)) return;
@@ -289,7 +282,6 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
     setError(null);
     setHintMove(null);
     setPendingMove(null);
-    setBranchFeedback(null);
   }
 
   function undoPuzzleMove() {
@@ -301,7 +293,6 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
     // The server retains the last correct decision. Remove the failed move
     // together with its refutation so the next move can use that revision.
     setRefutation(null);
-    setBranchFeedback(null);
     setError(null);
     setHintMove(null);
     setPendingMove(null);
@@ -330,7 +321,6 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
     clearTransientState();
   }
 
-  const difficultyLabel = puzzle ? copy[puzzle.difficulty] : null;
   const colorLabel = puzzle?.toPlay === "black" ? copy.black : copy.white;
   const lastPly = visibleLine.at(-1);
   const replayLength = replay ? replay.line.length - replay.start : 0;
@@ -351,13 +341,11 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
       ? { ...current, shown: Math.max(current.start, Math.min(current.line.length, current.shown + delta)) }
       : current);
   }
-  const progress = copy.problemProgress
-    .replace("{current}", String(mode === "daily" ? puzzle?.collectionOrder ?? 1 : selectedProblemIndex + 1))
-    .replace("{total}", String(mode === "daily" ? currentHub?.dailyCycleLength ?? DAILY_PUZZLE_CYCLE_LENGTH : puzzles.length));
   const canUndo = !puzzle?.solved && Boolean(replay || puzzle?.variationProgress.length);
-  const canRetry = !puzzle?.solved && Boolean(canUndo || hintMove || branchFeedback);
+  const canRetry = !puzzle?.solved && replay !== null;
 
   function restartPuzzle() {
+    if (!canRetry) return;
     if (puzzle?.variationProgress.length) void submitMove(0, 0, "restart");
     else clearTransientState();
   }
@@ -391,22 +379,14 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
         <p aria-busy="true" className={styles.loading} role="status">{copy.loading}</p>
       ) : (
         <section className={styles.workspace} aria-label={copy.title} aria-busy={busy}>
-          <div className={styles.positionMeta}>
-            <div>
-              <div className={styles.turn}>
-                <span aria-hidden="true" className={styles.colorStone} data-color={puzzle.toPlay} />
-                <strong>{copy.toPlay.replace("{color}", colorLabel)}</strong>
-                <span>{puzzle.puzzleRating !== undefined ? `${puzzle.puzzleRating} · ${puzzleRankLabel(puzzle.puzzleRating, locale)}`
-                  : puzzle.rankKyu ? copy.approximateRank.replace("{rank}", String(puzzle.rankKyu)) : difficultyLabel}</span>
-              </div>
-            </div>
-          </div>
-
           <div className={styles.puzzleCard}>
             <div className={styles.puzzleHeading}>
-              <div className={styles.prompt}>
-                <strong>{progress}</strong>
-                {puzzle.goal ? <p>{puzzle.goal[locale] ?? puzzle.goal.en}</p> : null}
+              <div className={styles.positionMeta}>
+                <div className={styles.turn}>
+                  <span aria-hidden="true" className={styles.colorStone} data-color={puzzle.toPlay} />
+                  <strong>{copy.toPlay.replace("{color}", colorLabel)}</strong>
+                </div>
+                {puzzle.goalLabel ? <p>{puzzle.goalLabel[locale] ?? puzzle.goalLabel.en}</p> : null}
               </div>
               {!puzzle.solved && !replay ? (
                 <button aria-label={copy.hint} className={styles.hintButton} disabled={hintBusy || busy} onClick={() => void showHint()} title={copy.hint} type="button">
@@ -415,8 +395,8 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
               ) : null}
             </div>
 
-            {!puzzle.solved && replayLength <= 1 && (replay || branchFeedback) ? (
-              <p className={styles.message} role="status">{replay?.feedback ?? branchFeedback ?? copy.incorrect}</p>
+            {!puzzle.solved && replay ? (
+              <p className={styles.error} role="status">{copy.incorrect}</p>
             ) : null}
             <div className={styles.boardColumn}>
               <GoBoard
@@ -450,20 +430,15 @@ export function PuzzleWorkspace({ initialMode = "daily" }: { initialMode?: Puzzl
                 </button>
               </div>
             ) : null}
-            {!puzzle.solved && replayLength > 1 ? (
-              <p className={styles.message} role="status">{(replayEnded && replay?.feedback) || copy.incorrect}</p>
-            ) : null}
             {puzzle.solved ? (
               <p className={styles.solution} role="status">
                 <Check aria-hidden="true" size={18} /> {copy.correct}
               </p>
             ) : null}
             <div className={styles.controls}>
-              {canRetry ? (
-                <button className="button button--secondary" disabled={busy || hintBusy} onClick={restartPuzzle} type="button">
-                  <RotateCcw aria-hidden="true" size={16} /> {copy.retry}
-                </button>
-              ) : null}
+              <button className="button button--secondary" disabled={!canRetry || busy || hintBusy} onClick={restartPuzzle} type="button">
+                <RotateCcw aria-hidden="true" size={16} /> {copy.retry}
+              </button>
               {canUndo ? (
                 <button className="button button--secondary" disabled={busy || hintBusy} onClick={undoPuzzleMove} type="button">
                   <Undo2 aria-hidden="true" size={16} /> {copy.undoMove}

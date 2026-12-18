@@ -2,7 +2,7 @@ import { query, withTransaction } from "@/lib/db";
 import { applyMove } from "@/lib/game/goEngine";
 import { GameServiceError } from "@/lib/game/gameService";
 import { toGtpCoordinate } from "@/lib/analysis/coordinates";
-import { IMPORTED_PUZZLES, IMPORTED_CATALOG_VERSION, dailyImportedPuzzle, dailyImportedPuzzleId, matchingPuzzlePaths, puzzleText, replayPuzzleLine, type ImportedPuzzle } from "./importedCatalog";
+import { IMPORTED_PUZZLES, IMPORTED_CATALOG_VERSION, dailyImportedPuzzle, dailyImportedPuzzleId, matchingPuzzlePaths, replayPuzzleLine, type ImportedPuzzle } from "./importedCatalog";
 import { orderPuzzleQueue } from "./queue";
 import { INITIAL_PUZZLE_RATING, initialPuzzleDifficulty } from "./rating";
 import { puzzleRatingUser, readPlayerPuzzleRating, recordPuzzleRating } from "./ratingService";
@@ -22,7 +22,7 @@ function puzzleView(puzzle: ImportedPuzzle, row: AttemptRow | undefined, mode: P
   const viewport = puzzle.viewportOrigin && { ...puzzle.viewportOrigin, size: puzzle.viewportSize };
   return { id: row?.id ?? puzzle.id, kind: mode, category: null, rankKyu: puzzle.rankKyu, collectionOrder: puzzle.order, dailyDate: mode === "daily" ? date : null, boardSize: 19, toPlay: puzzle.toPlay, board: puzzle.board, difficulty: puzzle.rankKyu >= 21 ? "beginner" : puzzle.rankKyu >= 10 ? "intermediate" : "advanced", publishedAt: viewport ? "2026-12-12T00:00:00.000Z" : "2026-10-07T00:00:00.000Z", attemptCount: row?.attempt_count ?? 0, solved: row?.solved ?? false, firstAttemptCorrect: row?.first_attempt_correct ?? null, variationProgress: progress, variationRevision: row?.variation_revision ?? 0, solution: row?.solved ? puzzleSolution(puzzle, progress) : null,
     // Older installed clients display the full board for an offset crop.
-    viewportSize: viewport ? undefined : puzzle.viewportSize, viewport, goal: puzzle.goal,
+    viewportSize: viewport ? undefined : puzzle.viewportSize, viewport, goal: puzzle.goal, goalLabel: puzzle.goalLabel,
     targetStones: [...puzzle.target, ...(puzzle.secondaryTarget ?? [])], secondaryTargetStones: puzzle.secondaryTarget, labEstimate: puzzle.labEstimate };
 }
 async function ensureImportedCatalog(entries: CatalogEntry[]) {
@@ -102,36 +102,34 @@ export async function attemptImportedPuzzle(id: string, playerKey: string, selec
     } else {
       const board = replayPuzzleLine(puzzle.board, progress);
       const pass = selected.action === "pass";
-      if (!pass && !applyMove(board, puzzle.toPlay, selected.x, selected.y).ok) throw new GameServiceError("That intersection is not available.", 409, "puzzle_move_unavailable");
+      const placement = pass ? null : applyMove(board, puzzle.toPlay, selected.x, selected.y);
+      if (placement && !placement.ok && placement.error !== "suicide") {
+        throw new GameServiceError("That intersection is not available.", 409, "puzzle_move_unavailable");
+      }
       const played: PuzzlePly = pass ? { color: puzzle.toPlay, x: -1, y: -1, move: "pass" } : { color: puzzle.toPlay, x: selected.x, y: selected.y, move: toGtpCoordinate(19, { ...selected, isPass: false }) };
-      const candidates = matchingPuzzlePaths(puzzle, [...progress, played]);
-      const chosen = candidates.find((path) => path.solved) ?? candidates[0];
+      const playedLine = placement?.ok === false ? progress : [...progress, played];
+      const candidates = placement?.ok === false ? [] : matchingPuzzlePaths(puzzle, playedLine);
+      const chosen = candidates.find((path) => path.solved);
       if (!chosen) {
-        outcome = "unknown";
-        feedback = puzzleText("This move has no verified continuation. Try another move.", "Für diesen Zug gibt es keine geprüfte Fortsetzung. Versuche einen anderen Zug.");
+        outcome = "retry";
+        failed = true;
+        const refutation = candidates[0];
+        displayLine = refutation?.line ?? playedLine;
+        feedback = refutation?.explanation ?? null;
+        // A saved attempt from an older client can already contain a losing
+        // branch. Keep only the decisions that still lead to a solution.
+        let safe = progress.length;
+        while (safe > 0 && !matchingPuzzlePaths(puzzle, progress.slice(0, safe)).some((path) => path.solved)) safe--;
+        nextProgress = progress.slice(0, safe - (safe % 2));
       } else {
-        nextProgress = [...progress, played];
+        nextProgress = playedLine;
         const reply = chosen.line[nextProgress.length];
         if (reply && reply.color !== puzzle.toPlay) nextProgress.push(reply);
         replayPuzzleLine(puzzle.board, nextProgress);
-        const needsPlayerPass = !chosen.solved && chosen.line[nextProgress.length]?.move === "pass";
-        displayLine = needsPlayerPass ? chosen.line : nextProgress;
-        if (needsPlayerPass || nextProgress.length === chosen.line.length) {
-          outcome = chosen.solved ? "solved" : "retry";
-          feedback = chosen.solved ? null : chosen.explanation;
-          if (!chosen.solved) {
-            failed = true;
-            // Keep the position before the first losing decision. Undo/retry
-            // can immediately continue here, even after a long refutation.
-            let safe = 0;
-            while (safe < nextProgress.length && matchingPuzzlePaths(puzzle, nextProgress.slice(0, safe + 1)).some((path) => path.solved)) safe++;
-            if (safe % 2 !== 0) safe--;
-            nextProgress = nextProgress.slice(0, safe);
-          }
-        }
+        displayLine = nextProgress;
+        if (nextProgress.length === chosen.line.length) outcome = "solved";
       }
     }
-    if (outcome === "unknown") return { puzzleId: id, correct: false, outcome, solved: false, attemptCount: row?.attempt_count ?? 0, firstAttemptCorrect: row?.first_attempt_correct ?? null, variationProgress: progress, variationRevision: row?.variation_revision ?? 0, displayLine: [], solution: null, feedback };
     const saved = await client.query<AttemptRow>(`INSERT INTO puzzle_attempts (puzzle_id, player_key, attempt_count, solved, first_attempt_correct, selected_x, selected_y, variation_progress, variation_revision, solved_at)
       VALUES ($1, $2, 1, $3, $4, $5, $6, $7::jsonb, 1, CASE WHEN $3 THEN NOW() END)
       ON CONFLICT (puzzle_id, player_key) DO UPDATE SET attempt_count = LEAST(puzzle_attempts.attempt_count + 1, 1000), solved = EXCLUDED.solved,

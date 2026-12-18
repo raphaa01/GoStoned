@@ -55,27 +55,25 @@ async function main() {
     const puzzle = IMPORTED_PUZZLES.find((candidate)=>candidate.paths[1].line.length === 6 && candidate.paths[1].line.some((ply)=>ply.move==="pass" && ply.color===candidate.toPlay))!;
     let revision=0;
     const wrong=puzzle.paths[1].line;
-    const opening=await attemptImportedPuzzle(puzzle.id,player,{...wrong[0],revision},true);
+    const opening=await attemptImportedPuzzle(puzzle.id,player,{...puzzle.paths[0].line[0],revision},true);
     assert.equal(opening.outcome,"continue");
     revision=opening.variationRevision;
     const reloaded=(await readImportedPuzzleHub(player,"practice")).puzzles.find((candidate)=>candidate.id===puzzle.id)!;
-    assert.deepEqual(reloaded.variationProgress,wrong.slice(0,2));
+    assert.deepEqual(reloaded.variationProgress,puzzle.paths[0].line.slice(0,2));
     await assert.rejects(attemptImportedPuzzle(puzzle.id,player,{...wrong[2],revision:0},true),/puzzle changed/i);
     const undone=await attemptImportedPuzzle(puzzle.id,player,{x:0,y:0,revision,action:"undo"},true);
     assert.deepEqual(undone.variationProgress,[]);
     revision=undone.variationRevision;
-    const wrongMoves = wrong.filter((ply) => ply.color === puzzle.toPlay);
-    for (const [index, ply] of wrongMoves.entries()) {
-      const result = await attemptImportedPuzzle(puzzle.id, player, { ...ply, revision }, true);
-      revision = result.variationRevision;
-      const beforePass = wrongMoves[index + 1]?.move === "pass";
-      assert.equal(result.outcome, beforePass ? "retry" : "continue");
-      if (beforePass) {
-        assert.deepEqual(result.displayLine, wrong);
-        assert.ok(result.playerPuzzleRating! < INITIAL_PUZZLE_RATING);
-        break;
-      }
-    }
+    const offRegion = await attemptImportedPuzzle(puzzle.id, player, { x: 18, y: 18, revision }, true);
+    assert.equal(offRegion.outcome, "retry");
+    assert.equal(offRegion.firstAttemptCorrect, false);
+    assert.ok(offRegion.playerPuzzleRating! < INITIAL_PUZZLE_RATING);
+    const rated = offRegion.playerPuzzleRating;
+    const refutation = await attemptImportedPuzzle(puzzle.id, player, { ...wrong[0], revision: offRegion.variationRevision }, true);
+    assert.equal(refutation.outcome, "retry");
+    assert.deepEqual(refutation.displayLine, wrong);
+    assert.equal(refutation.playerPuzzleRating, undefined, "a repeat does not change the first Elo result");
+    revision = refutation.variationRevision;
     for(const ply of puzzle.paths[0].line.filter((ply)=>ply.color===puzzle.toPlay)) {
       const result=await attemptImportedPuzzle(puzzle.id,player,{...ply,revision,action:ply.move==="pass"?"pass":"play"},true);
       revision=result.variationRevision;
@@ -83,6 +81,7 @@ async function main() {
     const finished=(await readImportedPuzzleHub(player,"practice")).puzzles.find((candidate)=>candidate.id===puzzle.id)!;
     assert.equal(finished.solved,true);
     assert.equal(finished.firstAttemptCorrect,false);
+    assert.equal((await readImportedPuzzleHub(player, "practice")).playerPuzzleRating, rated);
     const isolated=(await readImportedPuzzleHub(`user:${randomUUID()}`,"practice")).puzzles.find((candidate)=>candidate.id===puzzle.id)!;
     assert.equal(isolated.solved,false);
     const daily=await readImportedPuzzleHub(player,"daily");

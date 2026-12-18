@@ -35,16 +35,15 @@ export function registerLearningPuzzleTests(mobile: boolean) {
 
   test("practice places immediately, replays a wrong branch, and advances after solving", async({page})=>{
     await installHarness(page);
-    const source=IMPORTED_PUZZLES.find((puzzle)=>puzzle.paths[1].line.length===6 && puzzle.paths[1].line.every((ply)=>ply.move!=="pass"))!;
+    const source=IMPORTED_PUZZLES.find((puzzle)=>puzzle.paths[0].line.length>2 && puzzle.paths[1].line.length===6 && puzzle.paths[1].line.every((ply)=>ply.move!=="pass"))!;
     const wrong=source.paths[1].line;
     let progress:PuzzlePly[]=[];
     let revision=0;
     let solved=false;
-    let activeWrong=false;
     let attempts=0;
     let releaseAttempt: (() => void) | undefined;
     const delayedReply = new Promise<void>((resolve) => { releaseAttempt = resolve; });
-    const view=():PuzzleView=>({id:source.id,kind:"practice",category:null,rankKyu:source.rankKyu,collectionOrder:1,dailyDate:null,boardSize:19,toPlay:source.toPlay,board:source.board,difficulty:"beginner",publishedAt:"2026-10-07T00:00:00Z",attemptCount:attempts,solved,firstAttemptCorrect:false,variationProgress:progress,variationRevision:revision,solution:solved?{...source.paths[0].line[0],line:source.paths[0].line,explanation:source.paths[0].explanation}:null,viewportSize:source.viewportSize,targetStones:source.target,goal:source.goal});
+    const view=():PuzzleView=>({id:source.id,kind:"practice",category:null,rankKyu:source.rankKyu,collectionOrder:1,dailyDate:null,boardSize:19,toPlay:source.toPlay,board:source.board,difficulty:"beginner",publishedAt:"2026-10-07T00:00:00Z",attemptCount:attempts,solved,firstAttemptCorrect:false,variationProgress:progress,variationRevision:revision,solution:solved?{...source.paths[0].line[0],line:source.paths[0].line,explanation:source.paths[0].explanation}:null,viewportSize:source.viewportSize,targetStones:source.target,goal:source.goal,goalLabel:source.goalLabel});
     await page.route("**/api/puzzles**",async(route)=>{
       const request=route.request();
       if(new URL(request.url()).pathname.endsWith("/attempt")) {
@@ -54,18 +53,21 @@ export function registerLearningPuzzleTests(mobile: boolean) {
         let outcome="continue";
         let displayLine:PuzzlePly[]=[];
         if(move.action==="undo") {progress=progress.slice(0,-2);}
+        else if(!progress.length && move.x===wrong[0].x && move.y===wrong[0].y) {
+          outcome="retry";
+          displayLine=wrong;
+        }
         else {
-          if(!progress.length)activeWrong=move.x===wrong[0].x&&move.y===wrong[0].y;
-          const line=activeWrong?wrong:source.paths[0].line;
+          const line=source.paths[0].line;
           expect({x:move.x,y:move.y}).toEqual({x:line[progress.length].x,y:line[progress.length].y});
           progress=line.slice(0,progress.length+2);displayLine=progress;
-          if(progress.length===line.length) {outcome=activeWrong?"retry":"solved";solved=!activeWrong;if(activeWrong)progress=[];}
+          if(progress.length===line.length) {outcome="solved";solved=true;}
         }
         if (attempts === 1) await delayedReply;
         await route.fulfill({json:{ok:true,actor:USER.playerKey,attempt:{puzzleId:source.id,correct:outcome!=="retry",outcome,solved,attemptCount:attempts,firstAttemptCorrect:false,variationProgress:progress,variationRevision:revision,displayLine,displayLineIsComplete:true,feedback:null,solution:view().solution}}});
       } else {
         const current=view();
-        await route.fulfill({json:{ok:true,actor:USER.playerKey,status:"ready",mode:"practice",expectedPerCategory:0,categoryCounts:{},dailyCycleLength:61,puzzles:[{...current,id:"already-solved",solved:true},current,{...current,id:"remaining",rankKyu:5,collectionOrder:2,solved:false,solution:null}]}});
+        await route.fulfill({json:{ok:true,actor:USER.playerKey,status:"ready",mode:"practice",expectedPerCategory:0,categoryCounts:{},dailyCycleLength:61,puzzles:[{...current,id:"already-solved",solved:true},current,{...current,id:"remaining",toPlay:source.toPlay==="black"?"white":"black",rankKyu:5,collectionOrder:2,solved:false,solution:null}]}});
       }
     });
     await page.goto("/puzzles?mode=practice");
@@ -78,6 +80,11 @@ export function registerLearningPuzzleTests(mobile: boolean) {
     expect(rows!.x + rows!.width).toBeLessThanOrEqual(boardBox.x);
     await expect(page.getByText("Choose a category",{exact:true})).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Pass", exact: true })).toHaveCount(0);
+    await expect(page.getByText(/^Problem \d+ of \d+$/)).toHaveCount(0);
+    await expect(page.getByText(source.goal.en, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(source.goalLabel.en, { exact: true })).toBeVisible();
+    const retry = page.getByRole("button", { name: "Try again", exact: true });
+    await expect(retry).toBeDisabled();
     const point=(ply:PuzzlePly)=>board.getByRole("row").nth(ply.y).getByRole("gridcell").nth(ply.x);
     const play=async(ply:PuzzlePly)=>{
       await Promise.all([page.waitForResponse((response)=>response.url().endsWith("/attempt")),point(ply).click()]);
@@ -85,35 +92,36 @@ export function registerLearningPuzzleTests(mobile: boolean) {
     };
     const firstAttempt = page.waitForResponse((response)=>response.url().endsWith("/attempt"));
     try {
-      await point(wrong[0]).click();
-      await expect(point(wrong[0])).toHaveAccessibleName(/stone.*last move/i);
+      await point(source.paths[0].line[0]).click();
+      await expect(point(source.paths[0].line[0])).toHaveAccessibleName(/stone.*last move/i);
       await expect(page.getByText("Checking move…",{exact:true})).toBeVisible();
     } finally {
       releaseAttempt?.();
     }
     await firstAttempt;
     await expect(page.getByText("Not quite.",{exact:true})).toHaveCount(0);
+    await expect(retry).toBeDisabled();
     await page.getByRole("button",{name:"Undo move",exact:true}).click();
     await expect.poll(()=>progress.length).toBe(0);
-    for(const ply of wrong.filter((ply)=>ply.color===source.toPlay))await play(ply);
+    await play(wrong[0]);
     await expect(page.getByText("Not quite.",{exact:true})).toBeVisible();
+    await expect(retry).toBeEnabled();
     const replay = page.getByRole("group",{name:"Review the mistake"});
-    await expect(replay).toContainText("5/6");
-    await expect(point(wrong[4])).toHaveAccessibleName(/stone.*last move/i);
+    await expect(replay).toContainText("1/6");
+    await expect(point(wrong[0])).toHaveAccessibleName(/stone.*last move/i);
     await replay.getByRole("button",{name:"Next move"}).click();
-    await expect(replay).toContainText("6/6");
-    await expect(point(wrong[5])).toHaveAccessibleName(/stone.*last move/i);
-    await expect(replay.getByRole("button",{name:"Next move"})).toBeDisabled();
+    await expect(replay).toContainText("2/6");
+    await expect(point(wrong[1])).toHaveAccessibleName(/stone.*last move/i);
     await replay.getByRole("button",{name:"Previous move"}).click();
-    await expect(replay).toContainText("5/6");
+    await expect(replay).toContainText("1/6");
     await page.getByRole("button",{name:"Undo move",exact:true}).click();
     await expect(page.getByText("Not quite.",{exact:true})).toHaveCount(0);
     for(const ply of source.paths[0].line.filter((ply)=>ply.color===source.toPlay))await play(ply);
     await expect.poll(()=>solved).toBe(true);
-    await expect(page.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
+    await expect(retry).toBeDisabled();
     await expect(page.getByText("Correct.", { exact: true })).toBeVisible();
     await page.getByRole("button",{name:"Next problem",exact:true}).click();
-    await expect(page.getByText("about 5 kyu",{exact:true}).first()).toBeVisible();
+    await expect(page.getByText(source.toPlay === "black" ? "White to play" : "Black to play", { exact: true })).toBeVisible();
     await assertNoOverflow(page);
   });
 
@@ -127,7 +135,7 @@ export function registerLearningPuzzleTests(mobile: boolean) {
       id: source.id, kind: "practice", category: null, rankKyu: source.rankKyu, collectionOrder: source.order,
       dailyDate: null, boardSize: 19, toPlay: source.toPlay, board: source.board, difficulty: "intermediate",
       publishedAt: "2026-12-12T00:00:00Z", attemptCount: 0, solved: false, firstAttemptCorrect: null,
-      variationProgress: [], variationRevision: 0, solution: null, goal: source.goal,
+      variationProgress: [], variationRevision: 0, solution: null, goal: source.goal, goalLabel: source.goalLabel,
       viewport: { ...origin, size: source.viewportSize }, targetStones: [...source.target, ...source.secondaryTarget!],
       secondaryTargetStones: source.secondaryTarget, labEstimate: source.labEstimate,
     };
@@ -154,7 +162,7 @@ export function registerLearningPuzzleTests(mobile: boolean) {
     const puzzleRegion = page.getByRole("region", { name: "Find the strongest move.", exact: true });
     await expect(board).toHaveAttribute("data-visible-size", String(source.viewportSize));
     await expect(board.locator(".puzzle-target-mark")).toHaveCount(view.targetStones!.length);
-    await expect(page.getByText(source.goal.en, { exact: true })).toBeVisible();
+    await expect(page.getByText(source.goalLabel.en, { exact: true })).toBeVisible();
     for (const ply of line.filter((move) => move.color === source.toPlay)) {
       const cell = board.getByRole("row").nth(ply.y - origin.y).getByRole("gridcell").nth(ply.x - origin.x);
       await expect(cell).toHaveAccessibleName(new RegExp(ply.move, "i"));

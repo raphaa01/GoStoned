@@ -36,7 +36,7 @@ type SourcePuzzle = {
 export type ImportedPath = { line: PuzzlePly[]; solved: boolean; explanation: LocalizedText };
 export type ImportedPuzzle = {
   id: string; board: Board; toPlay: Stone; rankKyu: number; order: number;
-  viewportSize: number; goal: LocalizedText; paths: ImportedPath[];
+  viewportSize: number; goal: LocalizedText; goalLabel: LocalizedText; paths: ImportedPath[];
   viewportOrigin?: Position;
   secondaryTarget?: Position[];
   labEstimate?: LabPuzzleEstimate;
@@ -59,6 +59,17 @@ const labGoalEnglish: Record<string, string> = {
   escape: "Connect the weak group to the marked supporting group and obtain at least five liberties or two safe eyes.",
   semeai: "Win the capturing race. Capture the marked enemy group and save your marked group.",
   tesuji: "Capture the marked group with a tactical countercapture.",
+};
+const shortGoals: Record<string, [string, string]> = {
+  capture: ["Capture the group", "Gruppe fangen"],
+  kill: ["Kill the group", "Gruppe töten"],
+  life: ["Save the group", "Gruppe retten"],
+  connect: ["Connect the groups", "Gruppen verbinden"],
+  escape: ["Connect to support", "Zur Stützgruppe verbinden"],
+  semeai: ["Win the capturing race", "Fangwettlauf gewinnen"],
+  tesuji: ["Find the tesuji", "Tesuji finden"],
+  "two-eyes": ["Make two eyes", "Zwei Augen bilden"],
+  "capture-or-ko": ["Capture or force ko", "Fangen oder Ko erzwingen"],
 };
 
 export function replayPuzzleLine(base: Board, line: readonly PuzzlePly[]): Board {
@@ -128,6 +139,7 @@ function importPuzzle(source: SourcePuzzle, index: number): ImportedPuzzle {
     }
   }
   const englishGoal = source.kind && labGoalEnglish[source.kind];
+  const shortGoal = shortGoals[isNewLabPuzzle ? source.kind ?? initial.goalType : initial.goalType] ?? shortGoals.capture;
   return {
     id: source.id.replace(/^(........)(....)(....)(....)(............)$/, "$1-$2-$3-$4-$5"),
     board, toPlay, rankKyu: source.playback.kyu, order: index + 1,
@@ -136,6 +148,7 @@ function importPuzzle(source: SourcePuzzle, index: number): ImportedPuzzle {
       : initial.goalType === "two-eyes" ? puzzleText("Make two eyes.", "Bilde zwei Augen.")
       : initial.goalType === "capture-or-ko" ? puzzleText("Capture or force ko.", "Fange die Gruppe oder erzwinge Ko.")
       : puzzleText("Capture the marked group.", "Fange die markierte Gruppe."),
+    goalLabel: puzzleText(...shortGoal),
     paths, target: initial.target.points.map(point), targetColor: color(initial.target.color), goalType: initial.goalType,
     secondaryTarget: initial.secondaryTarget?.points.map(point),
   };

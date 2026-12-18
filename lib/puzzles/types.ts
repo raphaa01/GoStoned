@@ -73,6 +73,7 @@ export type PuzzleView = {
   viewportSize?: number;
   viewport?: Position & { size: number };
   goal?: LocalizedText;
+  goalLabel?: LocalizedText;
   targetStones?: Array<{ x: number; y: number }>;
   secondaryTargetStones?: Position[];
   labEstimate?: LabPuzzleEstimate;

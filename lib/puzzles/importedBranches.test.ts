@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Pool, PoolClient } from "pg";
-import { IMPORTED_PUZZLES } from "./importedCatalog";
+import { IMPORTED_PUZZLES, matchingPuzzlePaths } from "./importedCatalog";
 import { attemptImportedPuzzle } from "./importedService";
 import type { PuzzlePly } from "./types";
 
-test("every supplied solution and both wrong paths finish correctly, including refutations with forced passes", async () => {
+test("solutions stay playable and wrong paths fail at the first losing choice, including refutations with passes", async () => {
   let progress: PuzzlePly[] = [];
   let revision = 0;
   let solved = false;
@@ -32,10 +32,15 @@ test("every supplied solution and both wrong paths finish correctly, including r
       const moves = path.line.filter((ply) => ply.color === puzzle.toPlay);
       for (const [moveIndex, ply] of moves.entries()) {
         assert.notEqual(ply.move, "pass", "the player is never prompted to pass");
+        const candidates = matchingPuzzlePaths(puzzle, [...progress, ply]);
+        const onSolution = candidates.some((candidate) => candidate.solved);
         const result = await attemptImportedPuzzle(puzzle.id, "user:branch-check", { ...ply, revision }, true);
-        const terminal = moveIndex === moves.length - 1 || moves[moveIndex + 1].move === "pass";
-        assert.equal(result.outcome, terminal ? index === 0 ? "solved" : "retry" : "continue", `${puzzle.id} branch ${index}, ${ply.move}`);
-        if (terminal) {
+        assert.equal(result.outcome, !onSolution ? "retry" : moveIndex === moves.length - 1 ? "solved" : "continue", `${puzzle.id} branch ${index}, ${ply.move}`);
+        if (result.outcome === "retry") {
+          if (candidates.length) assert.deepEqual(result.displayLine, candidates[0].line);
+          break;
+        }
+        if (result.outcome === "solved") {
           assert.deepEqual(result.displayLine, path.line);
           break;
         }
