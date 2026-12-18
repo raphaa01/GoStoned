@@ -5,7 +5,7 @@ import { attemptImportedPuzzle, readImportedPuzzleHint } from "./importedService
 import { IMPORTED_PUZZLES } from "./importedCatalog";
 import type { PuzzlePly } from "./types";
 
-test("wrong branches remain interactive until their endpoint, survive reload, undo, and preserve first-try history", async () => {
+test("wrong branches and off-region moves fail immediately and preserve first-try history", async () => {
   const puzzle = IMPORTED_PUZZLES.find((candidate) => candidate.paths[1].line.length === 6)!;
   const wrong = puzzle.paths[1].line;
   let progress: PuzzlePly[] = [];
@@ -30,25 +30,26 @@ test("wrong branches remain interactive until their endpoint, survive reload, un
   globalThis.goStonedDbPool = {connect:async()=>client, query:client.query.bind(client)} as unknown as Pool;
   const play = (ply: PuzzlePly) => attemptImportedPuzzle(puzzle.id, "user:test-import", {...ply, revision, action: ply.move === "pass" ? "pass" : "play"}, true);
   try {
-    const unknown = await attemptImportedPuzzle(puzzle.id, "user:test-import", {x:18,y:18,revision}, true);
-    assert.equal(unknown.outcome, "unknown");
-    assert.equal(attempts, 0, "unverified choices do not advance or penalize attempts");
-    assert.equal((await play(wrong[0])).outcome, "continue");
-    assert.deepEqual(progress, wrong.slice(0,2));
-    assert.equal(firstAttemptCorrect, null, "no early failure label or first-try penalty");
-    const continued = await play(wrong[2]);
-    assert.equal(continued.outcome, "continue");
+    const correct = puzzle.paths[0].line;
+    assert.equal((await play(correct[0])).outcome, "continue");
+    assert.deepEqual(progress, correct.slice(0, 2));
+    assert.equal(firstAttemptCorrect, null);
     const undone = await attemptImportedPuzzle(puzzle.id, "user:test-import", {x:0,y:0,revision,action:"undo"}, true);
-    assert.deepEqual(undone.variationProgress, wrong.slice(0,2));
-    await play(wrong[2]);
-    const failure = await play(wrong[4]);
+    assert.deepEqual(undone.variationProgress, []);
+    const offRegion = await attemptImportedPuzzle(puzzle.id, "user:test-import", {x:18,y:18,revision}, true);
+    assert.equal(offRegion.outcome, "retry");
+    assert.equal(offRegion.feedback, null);
+    assert.equal(offRegion.firstAttemptCorrect, false);
+    assert.deepEqual(offRegion.variationProgress, []);
+    assert.equal(offRegion.variationRevision, undone.variationRevision + 1);
+    const failure = await play(wrong[0]);
     assert.equal(failure.outcome, "retry");
     assert.deepEqual(failure.displayLine, wrong);
     assert.deepEqual(progress, []);
     assert.equal(firstAttemptCorrect, false);
     const hint = await readImportedPuzzleHint(puzzle.id, "user:test-import", true);
     assert.deepEqual(hint, {x:puzzle.paths[0].line[0].x,y:puzzle.paths[0].line[0].y});
-    for (const ply of puzzle.paths[0].line.filter((ply)=>ply.color===puzzle.toPlay)) await play(ply);
+    for (const ply of correct.filter((ply)=>ply.color===puzzle.toPlay)) await play(ply);
     assert.equal(solved, true);
     assert.equal(firstAttemptCorrect, false);
     await assert.rejects(attemptImportedPuzzle(puzzle.id, "user:test-import", {x:0,y:0,revision:0}, true), /puzzle changed/i);

@@ -146,7 +146,7 @@ test("daily puzzle mistakes show compact retry and undo controls below the board
   await board.getByRole("gridcell").first().click();
 
   const feedback = page.getByRole("status");
-  await expect(feedback).toHaveText("Noch nicht ganz.");
+  await expect(feedback).toHaveText("Falsch.");
   const retry = page.getByRole("button", { name: "Erneut versuchen" });
   const undo = page.getByRole("button", { name: "Zug zurück" });
   await expect(retry).toBeVisible();
@@ -166,7 +166,7 @@ test("daily puzzle mistakes show compact retry and undo controls below the board
 
   await undo.click();
   await expect(feedback).toHaveCount(0);
-  await expect(retry).toHaveCount(0);
+  await expect(retry).toBeDisabled();
   await expect(undo).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Passen", exact: true })).toHaveCount(0);
   await expect(board.getByRole("gridcell").first()).toBeEnabled();

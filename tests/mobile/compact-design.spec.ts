@@ -81,27 +81,35 @@ test("Home prefetch and an immediate puzzle tab click share the same slow reques
   expect(requests.puzzles).toBe(1);
 });
 
-test("fresh puzzles can advance and only offer retry after a move", async ({ page }) => {
-  const requests = await installCompactFixture(page);
+test("retry stays disabled through a correct move and resets after a mistake", async ({ page }) => {
+  await installCompactFixture(page);
   let restarted = false;
   await page.route(`**/api/puzzles/${GAME_ID}/attempt`, async (route) => {
-    if (route.request().postDataJSON().action !== "restart") return route.fallback();
-    restarted = true;
+    const move = route.request().postDataJSON();
+    if (move.revision === 0) return route.fallback();
+    restarted = move.action === "restart";
+    const progress = [{ x: 2, y: 2, color: "black", move: "C7" }];
     await route.fulfill({ json: { ok: true, actor: USER.playerKey, attempt: {
-      puzzleId: GAME_ID, outcome: "continue", solved: false, attemptCount: requests.attempts + 1,
-      firstAttemptCorrect: true, variationProgress: [], variationRevision: 2, solution: null, displayLine: [],
+      puzzleId: GAME_ID, outcome: restarted ? "continue" : "retry", solved: false, attemptCount: move.revision + 1,
+      firstAttemptCorrect: false, variationProgress: restarted ? [] : progress,
+      variationRevision: move.revision + 1, solution: null,
+      displayLine: restarted ? [] : [...progress, { x: move.x, y: move.y, color: "black", move: "D7" }],
+      displayLineIsComplete: true,
     } } });
   });
   await page.goto("/puzzles");
   await expect(page.locator(".mobile-splash")).toHaveAttribute("aria-hidden", "true");
   const retry = page.getByRole("button", { name: "Try again", exact: true });
   const next = page.getByRole("button", { name: "Next problem", exact: true });
-  await expect(retry).toHaveCount(0);
+  await expect(retry).toBeDisabled();
   await page.locator(".intersection").nth(20).click();
+  await expect(page.locator(".stone--black")).toHaveCount(1);
+  await expect(retry).toBeDisabled();
+  await page.locator(".intersection").nth(21).click();
   await expect(retry).toBeEnabled();
   await retry.click();
   await expect.poll(() => restarted).toBe(true);
-  await expect(retry).toHaveCount(0);
+  await expect(retry).toBeDisabled();
   await expect(next).toBeInViewport({ ratio: 1 });
   await next.click();
   await expect(page.getByRole("tab", { name: "More problems" })).toHaveAttribute("aria-selected", "true");
@@ -168,7 +176,7 @@ test("solved daily puzzle leads straight to practice within the phone viewport",
   const daily = {
     id: GAME_ID, kind: "daily", collectionOrder: 37, rankKyu: 28, boardSize: 9,
     toPlay: "black", board: Array.from({ length: 9 }, () => Array(9).fill(null)),
-    goal: { en: "Make two eyes." }, difficulty: "beginner", attemptCount: 1, solved: true,
+    goalLabel: { en: "Make two eyes" }, difficulty: "beginner", attemptCount: 1, solved: true,
     firstAttemptCorrect: true, variationProgress: [], variationRevision: 1,
     solution: { ...move, line: [move], explanation: { en: "Goal reached." } },
   };
@@ -179,12 +187,13 @@ test("solved daily puzzle leads straight to practice within the phone viewport",
   await page.route("**/api/puzzles?mode=practice", async (route) => {
     await gate;
     const practice = { ...daily, kind: "practice", solved: false, solution: null, attemptCount: 0, variationRevision: 0 };
-    await route.fulfill({ json: { ...hub, mode: "practice", puzzles: [practice, { ...practice, id: "practice-2" }] } });
+    await route.fulfill({ json: { ...hub, mode: "practice", puzzles: [practice, { ...practice, id: "practice-2", toPlay: "white" }] } });
   });
 
   await page.goto("/puzzles");
   await expect(page.locator(".mobile-splash")).toHaveAttribute("aria-hidden", "true");
-  await expect(page.getByText("Problem 37 of 61", { exact: true })).toBeVisible();
+  await expect(page.getByText("Black to play", { exact: true })).toBeVisible();
+  await expect(page.getByText("Problem 37 of 61", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Correct.", { exact: true })).toBeVisible();
   await expect(page.getByText("Solved on the first try", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Goal reached.", { exact: true })).toHaveCount(0);
@@ -204,7 +213,7 @@ test("solved daily puzzle leads straight to practice within the phone viewport",
   const nextProblem = page.getByRole("button", { name: "Next problem" });
   await expect(nextProblem).toBeInViewport({ ratio: 1 });
   await nextProblem.click();
-  await expect(page.getByText("Problem 2 of 2", { exact: true })).toBeVisible();
+  await expect(page.getByText("White to play", { exact: true })).toBeVisible();
 });
 
 test("matchmaking and live game actions fit on a short phone", async ({ page }, info) => {
