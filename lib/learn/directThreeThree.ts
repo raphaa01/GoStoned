@@ -246,17 +246,17 @@ const direction = (setup: "left-support" | "top-support", vary = false): Opening
 
 const tenuki: OpeningTransfer = {
   setup: "tenuki", path: mainEnd, vary: true, variant: mainId, role: "defender",
-  prompt: t("Die Ecke ist vorerst ruhig. Wähle einen großen Zug in einer anderen Ecke.",
-    "The corner is quiet for now. Choose a large move in another corner."),
+  prompt: t("Die Ecke ist vorerst ruhig. In einer anderen Ecke kannst du unter einem gegnerischen Hoshi auf 3-3 eindringen oder dich ihm tief auf der dritten Linie nähern.",
+    "The corner is quiet for now. At either opposing star point, invade at 3–3 or play a low approach along the third line."),
   feedback: t("Die kurze Außenreihe hängt zusammen. Prüfe zuerst die beiden gegnerischen Hoshi auf dem übrigen Brett.",
     "The short outside row is connected. First examine the two opposing star points on the rest of the board."),
   answers: [
-    { at: "R17", rating: "situational", comment: t("Die zweite Invasion beansprucht eine weitere Ecke. Du nutzt das Zugrecht, bevor der Hoshi dort Unterstützung bekommt.",
-      "The second invasion claims another corner. You use your turn before that star point gains support.") },
-    { at: "C3", rating: "situational", comment: t("Die zweite Invasion schafft Raum am unteren Rand. Die bereits verbundene Außenreihe in der ersten Ecke kann warten.",
-      "The second invasion creates room along the lower edge. The connected outside row in the first corner can wait.") },
-    { at: "F3", rating: "situational", comment: t("Der tiefe Annäherungszug begrenzt die Entwicklung des anderen Hoshi entlang der Seite. Die verbundene Außenform gibt dir Zeit für diesen großen Zug.",
-      "The low approach limits development from the other star point along the side. The connected outside shape gives you time for this large move.") },
+    ...["R17", "C3"].map((at) => ({ at, rating: "situational" as const, comment: t(
+      "Die zweite Invasion beansprucht eine weitere Ecke. Du nutzt das Zugrecht, bevor der Hoshi dort Unterstützung bekommt.",
+      "The second invasion claims another corner. You use your turn before that star point gains support.") })),
+    ...["O17", "R14", "C6", "F3"].map((at) => ({ at, rating: "situational" as const, comment: t(
+      "Der tiefe Annäherungszug begrenzt die Entwicklung des Hoshi entlang der Seite. Die verbundene Außenform gibt dir Zeit für diesen großen Zug.",
+      "The low approach limits development from the star point along the side. The connected outside shape gives you time for this large move.") })),
   ],
 };
 
@@ -463,7 +463,7 @@ export const directThreeThree: OpeningCourse = {
             "Find a corner where the opponent has only a star point and the surroundings leave room for the short line."),
           answers: [{ at: "C17", rating: "situational", continuation: mainEnd, comment: t("Dieser Hoshi hat keine direkte Unterstützung. Die Vorlage zeigt, wie eine lokale Antwort zu einer raschen Aufteilung führen kann.",
             "The isolated star point has no direct support. This example shows how a local reply can lead to a quick trade.") },
-          { at: "R3", rating: "situational", comment: t("Auch unter diesem einzelnen Hoshi hast du Platz. Der eigene Stein in der Nachbarecke kann bei der späteren Entwicklung helfen.",
+          { at: "R3", rating: "situational", continuation: ["R3", "R4", "Q3", "P4", "O2"], comment: t("Auch unter diesem einzelnen Hoshi hast du Platz. Der eigene Stein in der Nachbarecke kann bei der späteren Entwicklung helfen.",
             "There is room under this lone star point too. The friendly stone in the neighboring corner may help later development.") }],
           feedback: t("Konzentriere dich auf eine ungestützte gegnerische Ecke. Prüfe vor der Invasion, ob schon ein zweiter Stein in der Nähe steht.",
             "Look for an unsupported opposing corner. Before invading, check whether another stone is already nearby."),

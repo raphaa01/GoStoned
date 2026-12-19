@@ -289,7 +289,7 @@
 .chat-panel > header,
 .chat-form { border: 0; }
 
-.app-content:has(.learn-player) { padding-block: 10px 16px; }
+.app-content:has(:is(.learn-player, .opening-player)) { padding-block: 10px 16px; }
 .learn-experience:has(.learn-player) { padding-block: 0; }
 .learn-player__heading { padding-block: 8px 12px; }
 .learn-player__heading h1 { margin: 0 0 8px; }
@@ -305,10 +305,6 @@
   background: var(--color-surface);
   bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
   padding: 8px 12px;
-}
-
-.learn-player[data-board-step="true"] .interactive-learn-board-frame {
-  max-width: min(100%, max(180px, calc(100dvh - var(--web-header-height) - 205px)));
 }
 
 @media (max-width: 960px) {

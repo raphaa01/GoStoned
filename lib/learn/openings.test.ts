@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { directThreeThree as course, openingCourses } from "./directThreeThree";
 import { boardHash } from "../game/goEngine";
-import { groupLiberties, stonesFromBoard } from "./lessonEngine";
+import { groupLiberties, playLearnMove, stonesFromBoard } from "./lessonEngine";
 import {
   addOpeningAttempt, emptyOpeningProgress, openingMastery, openingWeight,
   mergeOpeningsProgress, parseOpeningsProgress, type OpeningAttempt,
@@ -11,7 +11,7 @@ import { emptyLearnProgress, mergeLearnProgress, parseLearnProgress } from "./pr
 import { advanceOpening, canResumeOpening, openingBookmark, practiceResult, validateOpeningCourse, weakOpeningTasks } from "./openingSession";
 import {
   availableOpeningVariants, chooseOpeningReply, createOpeningTree, displayColor, displayPoint, drillEdges,
-  inspectOpeningMove, openingNode, replayOpening, upright, type OpeningDrill,
+  inspectOpeningMove, replayOpening, upright, type OpeningDrill,
 } from "./openings";
 
 const root = createOpeningTree(course.variants);
@@ -47,9 +47,8 @@ test("variation branches are introduced progressively, and replies can differ", 
 test("legal alternative, contextual mistake, illegal move and unknown move stay distinct", () => {
   const drill: OpeningDrill = { variants: ["straight-extension"], role: "defender" };
   const position = replayOpening(course, shared);
-  const edges = drillEdges(course, root, drill, shared);
-  const inspect = (at: string) => inspectOpeningMove(course, position, openingNode(root, shared),
-    edges, displayPoint(course, at, upright), upright).kind;
+  const inspect = (at: string) => inspectOpeningMove(course, position, root, drill, shared,
+    displayPoint(course, at, upright), upright).kind;
   assert.equal(inspect("E16"), "accepted");
   assert.equal(inspect("E17"), "other-line");
   assert.equal(inspect("Q4"), "uncovered");
@@ -57,8 +56,48 @@ test("legal alternative, contextual mistake, illegal move and unknown move stay 
 
   const prefix = path("ignored-atari").slice(0, -2);
   const atari = replayOpening(course, prefix, "tenuki");
-  assert.equal(inspectOpeningMove(course, atari, openingNode(root, prefix),
-    [], displayPoint(course, "R3", upright), upright, "tenuki").kind, "mistake");
+  assert.equal(inspectOpeningMove(course, atari, root, { ...drill, setup: "tenuki" }, prefix,
+    displayPoint(course, "R3", upright), upright).kind, "mistake");
+});
+
+test("drills accept either equivalent corner and keep the chosen line on resume", () => {
+  const lesson = course.lessons.find(({ id }) => id === "whole-board")!;
+  const drill = lesson.independent[0];
+  const bookmark = openingBookmark(lesson, "independent");
+  for (const swap of [true, false]) for (const at of ["C17", "R3"]) {
+    const orientation = { rotation: 1, mirror: true, swap };
+    const position = replayOpening(course, [], drill.setup, orientation);
+    const point = displayPoint(course, at, orientation);
+    const result = inspectOpeningMove(course, position, root, drill, [], point, orientation);
+    assert.equal(result.kind, "accepted");
+    if (result.kind !== "accepted") continue;
+    const next = playLearnMove(position, point);
+    assert.ok(next.ok);
+    const state = { ...bookmark, orientation: result.orientation, path: [result.edge.step.at] };
+    assert.equal(canResumeOpening(course, root, lesson, state), true);
+    assert.deepEqual(replayOpening(course, state.path, drill.setup, state.orientation), next.position);
+  }
+});
+
+test("a mirrored drill answer must preserve the surrounding stones and prior moves", () => {
+  const drill: OpeningDrill = { variants: ["straight-extension"], role: "defender" };
+  const prefix = ["C17"];
+  const mirroredBlock = displayPoint(course, "D17", upright);
+  const symmetric = replayOpening(course, prefix);
+  const asymmetric = replayOpening(course, prefix, "left-support");
+  assert.equal(inspectOpeningMove(course, symmetric, root, drill, prefix, mirroredBlock, upright).kind, "accepted");
+  assert.equal(inspectOpeningMove(course, asymmetric, root, { ...drill, setup: "left-support" },
+    prefix, mirroredBlock, upright).kind, "uncovered");
+  const wholeBoard = replayOpening(course, prefix, "tenuki");
+  assert.equal(inspectOpeningMove(course, wholeBoard, root, { ...drill, setup: "tenuki" },
+    prefix, displayPoint(course, "R4", upright), upright).kind, "uncovered");
+});
+
+test("whole-board transfers cover both lone star points and all four low approaches", () => {
+  const [chooseCorner, tenuki] = course.lessons.find(({ id }) => id === "whole-board")!.transfer;
+  assert.deepEqual(chooseCorner.answers.map(({ at }) => at), ["C17", "R3"]);
+  for (const answer of chooseCorner.answers) assert.equal(answer.continuation?.length, path("straight-extension").length);
+  assert.deepEqual(new Set(tenuki.answers.map(({ at }) => at)), new Set(["R17", "C3", "O17", "R14", "C6", "F3"]));
 });
 
 test("all eight transformations and both colors preserve turns, captures and board intersections", () => {

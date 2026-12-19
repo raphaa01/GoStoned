@@ -113,6 +113,7 @@ export function registerOpeningsTests(authenticate?: (page: Page, baseURL: strin
     const tabTop = await page.locator(".learn-section-nav").evaluate(nav => nav.getBoundingClientRect().top);
     expect(tabTop).toBeGreaterThanOrEqual(headerBottom - 1);
     expect(tabTop).toBeLessThanOrEqual(headerBottom + 1);
+    await expect(page.locator(".learn-section-nav")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await path.press("ArrowRight");
     await expect(openings).toHaveAttribute("aria-selected", "true");
     await expect(name(page, "Joseki-Training")).toHaveCount(0);
@@ -121,6 +122,14 @@ export function registerOpeningsTests(authenticate?: (page: Page, baseURL: strin
     await expect(stones).toHaveCount(1);
     await expect(player(page).locator(".learn-teacher__avatar")).toBeVisible();
     await expect(player(page).locator(".interactive-learn-board__arrows line")).toHaveCount(2);
+    const initialViewport = page.viewportSize()!;
+    if (initialViewport.width > 760) await page.setViewportSize({ width: 1366, height: 768 });
+    const board = player(page).locator(".interactive-learn-board");
+    const tabs = page.locator(".learn-section-tabs");
+    await expect(board).toBeInViewport({ ratio: 1 });
+    await expect(name(page, "Nächster Schritt")).toBeInViewport({ ratio: 1 });
+    expect((await board.boundingBox())!.y).toBeGreaterThan((await tabs.boundingBox())!.y + (await tabs.boundingBox())!.height);
+    if (initialViewport.width > 760) await page.setViewportSize(initialViewport);
     await name(page, "Nächster Schritt").click();
     await expect(stones).toHaveCount(2);
     await name(page, "Vorheriger Schritt").click();
@@ -148,6 +157,13 @@ export function registerOpeningsTests(authenticate?: (page: Page, baseURL: strin
     if (viewport?.width === 390) {
       await page.setViewportSize({ width: 320, height: 720 });
       await assertNoOverflow(page);
+      const next = name(page, "Nächster Schritt");
+      await expect(next).toBeInViewport({ ratio: 1 });
+      if (mobile) {
+        const action = (await next.boundingBox())!;
+        const dock = (await page.locator(".mobile-tab-bar").boundingBox())!;
+        expect(action.y + action.height).toBeLessThanOrEqual(dock.y);
+      }
       await page.screenshot({ path: info.outputPath("opening-theory-320.png"), animations: "disabled" });
       await page.setViewportSize(viewport);
     }

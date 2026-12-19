@@ -1,6 +1,8 @@
 "use client";
 
 import { memo, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useBoardDesign } from "@/components/game/BoardDesignProvider";
+import { BOARD_GRID_INSET_RATIO, BOARD_GRID_SPAN_RATIO } from "@/lib/client/precisionPlacement";
 import type { Board, Position, Stone } from "@/lib/game/types";
 import { boardPreviewStarPoints } from "@/lib/game/boardPreview";
 import { formatLearn, learnUiCopy } from "@/lib/learn/curriculum";
@@ -54,6 +56,7 @@ function InteractiveLearnBoardComponent({
   locale,
 }: InteractiveLearnBoardProps) {
   const size = board.length;
+  const { design } = useBoardDesign();
   const points = useMemo(() => Array.from({ length: size }), [size]);
   const emphasisKeys = useMemo(() => keys(emphasis), [emphasis]);
   const selectedKeys = useMemo(() => keys(selected), [selected]);
@@ -66,10 +69,11 @@ function InteractiveLearnBoardComponent({
   const [focusIndex, setFocusIndex] = useState(0);
   const [enlarged, setEnlarged] = useState(false);
   const arrowId = useId();
-  // Half a grid interval at each edge leaves room for full-size corner stones.
-  const inset = 50 / size;
-  const span = 100 - inset * 2;
-  const spacing = (value: number) => inset + (value / (size - 1)) * span;
+  const inset = Math.max(BOARD_GRID_INSET_RATIO * 100, 50 / size);
+  const span = Math.min(BOARD_GRID_SPAN_RATIO * 100, 100 - 2 * inset);
+  const end = inset + span;
+  const step = size > 1 ? span / (size - 1) : span;
+  const spacing = (value: number) => size > 1 ? inset + value * step : 50;
   const position = (value: number) => `${spacing(value)}%`;
   const coordinate = (x: number, y: number) => `${GO_COLUMNS[x] ?? "?"}${size - y}`;
   const copy = learnUiCopy(locale);
@@ -82,27 +86,26 @@ function InteractiveLearnBoardComponent({
         aria-colcount={size}
         aria-label={formatLearn(copy.boardLabel, { size })}
         aria-rowcount={size}
-        className="interactive-learn-board"
+        className="go-board interactive-learn-board"
+        data-board-design={design}
         data-preview-color={previewColor}
         role="grid"
         style={{
-          "--learn-board-inset": `${inset}%`,
-          "--learn-board-span": `${span}%`,
-          "--learn-board-point": `${span / (size - 1)}%`,
+          "--learn-board-point": `${step}%`,
           ...(enlarged ? { minWidth: `${size * 36}px` } : {}),
         } as CSSProperties}
       >
-        <div aria-hidden="true" className="interactive-learn-board__grid">
-          {points.map((_, index) => (
-            <span className="is-vertical" key={`v-${index}`} style={{ left: position(index), top: `${inset}%`, height: `${span}%` }} />
-          ))}
-          {points.map((_, index) => (
-            <span className="is-horizontal" key={`h-${index}`} style={{ left: `${inset}%`, top: position(index), width: `${span}%` }} />
-          ))}
+        <svg aria-hidden="true" className="interactive-learn-board__grid" viewBox="0 0 100 100">
+          <g shapeRendering="crispEdges">
+            {points.map((_, index) => <line className="is-vertical" key={index}
+              x1={spacing(index)} x2={spacing(index)} y1={inset} y2={end} vectorEffect="non-scaling-stroke" />)}
+            {points.map((_, index) => <line className="is-horizontal" key={index}
+              x1={inset} x2={end} y1={spacing(index)} y2={spacing(index)} vectorEffect="non-scaling-stroke" />)}
+          </g>
           {showStarPoints && (size === 9 || size === 13 || size === 19) ? boardPreviewStarPoints(size).map(({ x, y }) => (
-            <span className="interactive-learn-board__star" key={pointKey({ x, y })} style={{ left: position(x), top: position(y) }} />
+            <circle cx={spacing(x)} cy={spacing(y)} key={pointKey({ x, y })} r={Math.min(0.7, step * 0.12)} />
           )) : null}
-        </div>
+        </svg>
         {arrows.length ? <svg aria-hidden="true" className="interactive-learn-board__arrows" viewBox="0 0 100 100">
           <defs><marker id={arrowId} markerWidth="4" markerHeight="4" refX="3.4" refY="2" orient="auto">
             <path d="M 0 0 L 4 2 L 0 4 Z" />
@@ -172,8 +175,8 @@ function InteractiveLearnBoardComponent({
                     tabIndex={!decorative && focusIndex === index ? 0 : -1}
                     type="button"
                   >
-                    {stone ? <span aria-hidden="true" className={`interactive-learn-board__stone stone--${stone}`} /> : null}
-                    {lastMove?.x === x && lastMove.y === y ? <span aria-hidden="true" className="interactive-learn-board__last" /> : null}
+                    {stone ? <span aria-hidden="true" className={`interactive-learn-board__stone stone stone--${stone}`} /> : null}
+                    {lastMove?.x === x && lastMove.y === y ? <span aria-hidden="true" className="last-move-mark" /> : null}
                   </button>
                 );
               })}

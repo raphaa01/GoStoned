@@ -10,7 +10,7 @@ import { openingWeight, type OpeningAttempt, type OpeningBookmark, type OpeningP
 import { openingsCopy, type TrainingMode } from "@/lib/learn/openingsCopy";
 import { advanceOpening, openingTimestamp, practiceResult } from "@/lib/learn/openingSession";
 import {
-  chooseOpeningReply, displayPoint, drillEdges, inspectOpeningMove, openingNode, replayOpening, roleColor,
+  chooseOpeningReply, displayPoint, drillEdges, inspectOpeningMove, replayOpening, roleColor,
   type OpeningCourse, type OpeningDrill, type OpeningLesson, type OpeningNode,
 } from "@/lib/learn/openings";
 import { InteractiveLearnBoard } from "./InteractiveLearnBoard";
@@ -94,11 +94,11 @@ export function OpeningPlayer({ course, root, lesson, state, progress, training,
       return;
     }
     if (!drill) return;
-    const result = inspectOpeningMove(course, position, openingNode(root, path), edges, point, orientation, setup);
+    const result = inspectOpeningMove(course, position, root, drill, path, point, orientation);
     switch (result.kind) {
       case "accepted":
         setFeedback(phase === "guided" ? { attempt: state.attemptId, text: line(result.edge.step.comment, locale) } : null);
-        update({ path: [...path, result.edge.step.at], right: state.right + 1, hint: 0 });
+        update({ path: [...path, result.edge.step.at], orientation: result.orientation, right: state.right + 1, hint: 0 });
         break;
       case "illegal": wrong(copy.illegal); break;
       case "other-line":
@@ -159,6 +159,16 @@ export function OpeningPlayer({ course, root, lesson, state, progress, training,
         {onNext ? <button className="button button--primary" onClick={onNext} type="button">{copy.nextLesson}<ArrowRight aria-hidden="true" size={16} /></button> : null}
       </div>
     </div> : <div className="opening-lesson-layout">
+      <div className="opening-instruction">
+        {assignedRole ? <p className="opening-turn" data-opening-role={assignedRole} data-opening-moves={moveCount}>
+          <span aria-hidden="true" className={`opening-stone is-${player}`} />{copy.roles[assignedRole]} · {copy.color(player)}
+        </p> : null}
+        <LearnTeacher tone={activeFeedback?.wrong ? "correction" : solved ? "success" : "neutral"} announce>
+          {task && activeFeedback?.wrong ? <p>{line(task.prompt, locale)}</p> : null}
+          <div className={activeFeedback?.wrong ? "learn-player__feedback" : undefined}><p>{trainerText}</p></div>
+          {hintText ? <p className="learn-player__hint">{hintText}</p> : null}
+        </LearnTeacher>
+      </div>
       <div className="opening-board">
         <InteractiveLearnBoard board={position.board} locale={locale} showStarPoints
           onPoint={drill || task ? play : undefined} disabled={replying || solved}
@@ -168,34 +178,24 @@ export function OpeningPlayer({ course, root, lesson, state, progress, training,
           selected={answer && task?.mark ? [displayPoint(course, answer.at, orientation)] : undefined}
           arrows={marks?.arrows?.map(([from, to]) => [displayPoint(course, from, orientation), displayPoint(course, to, orientation)])} />
       </div>
-      <div className="opening-lesson-controls">
-        {assignedRole ? <p className="opening-turn" data-opening-role={assignedRole} data-opening-moves={moveCount}>
-          <span aria-hidden="true" className={`opening-stone is-${player}`} />{copy.roles[assignedRole]} · {copy.color(player)}
-        </p> : null}
-        <LearnTeacher tone={activeFeedback?.wrong ? "correction" : solved ? "success" : "neutral"} announce>
-          {task && activeFeedback?.wrong ? <p>{line(task.prompt, locale)}</p> : null}
-          <div className={activeFeedback?.wrong ? "learn-player__feedback" : undefined}><p>{trainerText}</p></div>
-          {hintText ? <p className="learn-player__hint">{hintText}</p> : null}
-        </LearnTeacher>
-        <div className="opening-actions">
-          {frame ? <>
-            <button aria-label={copy.previous} className="button button--secondary opening-arrow" disabled={index === 0}
-              onClick={() => update({ index: index - 1 })} type="button"><ArrowLeft aria-hidden="true" size={19} /></button>
-            <button aria-label={index === lesson.theory.length - 1 ? copy.beginPractice : copy.next} className="button button--primary"
-              onClick={continueLesson} type="button">
-              {index === lesson.theory.length - 1 ? copy.beginPractice : copy.next}<ArrowRight aria-hidden="true" size={18} />
-            </button>
-          </> : <>
-            {phase === "guided" && !solved ? <button className="button button--secondary" disabled={replying || state.hint >= 4}
-              onClick={() => update({ hint: state.hint + 1, hints: state.hints + 1, helps: state.helps + 1 })} type="button">
-              <Lightbulb aria-hidden="true" size={17} />{state.hint ? copy.hintLevel(state.hint) : copy.hint}
-            </button> : null}
-            {solved ? <button className="button button--primary" onClick={continueLesson} type="button">
-              {!training && task && index === lesson.transfer.length - 1 ? copy.finish : copy.continue}
-              <ArrowRight aria-hidden="true" size={17} />
-            </button> : null}
-          </>}
-        </div>
+      <div className="opening-actions">
+        {frame ? <>
+          <button aria-label={copy.previous} className="button button--secondary opening-arrow" disabled={index === 0}
+            onClick={() => update({ index: index - 1 })} type="button"><ArrowLeft aria-hidden="true" size={19} /></button>
+          <button aria-label={index === lesson.theory.length - 1 ? copy.beginPractice : copy.next} className="button button--primary"
+            onClick={continueLesson} type="button">
+            {index === lesson.theory.length - 1 ? copy.beginPractice : copy.next}<ArrowRight aria-hidden="true" size={18} />
+          </button>
+        </> : <>
+          {phase === "guided" && !solved ? <button className="button button--secondary" disabled={replying || state.hint >= 4}
+            onClick={() => update({ hint: state.hint + 1, hints: state.hints + 1, helps: state.helps + 1 })} type="button">
+            <Lightbulb aria-hidden="true" size={17} />{state.hint ? copy.hintLevel(state.hint) : copy.hint}
+          </button> : null}
+          {solved ? <button className="button button--primary" onClick={continueLesson} type="button">
+            {!training && task && index === lesson.transfer.length - 1 ? copy.finish : copy.continue}
+            <ArrowRight aria-hidden="true" size={17} />
+          </button> : null}
+        </>}
       </div>
     </div>}
   </section>;
