@@ -129,9 +129,9 @@ html[data-mobile-app="true"] .modal-backdrop {
 .mobile-app-content .tournaments .rapid-standings tr > :last-child { padding-inline-end: 12px; }
 .mobile-app-content .tournaments .rapid-standings th[scope="row"] { overflow-wrap: anywhere; }
 
-.mobile-learn-screen { --learn-section-sticky-top: var(--mobile-safe-top); }
-.mobile-learn-screen .learn-player[data-board-step="true"] {
-  --lesson-viewport: calc(100dvh - var(--mobile-safe-top) - var(--mobile-safe-bottom) - var(--mobile-tab-height) - var(--mobile-dock-gap) - 78px);
+.mobile-learn-screen {
+  --learn-section-sticky-top: var(--mobile-safe-top);
+  --learn-bottom-inset: calc(var(--mobile-safe-bottom) + var(--mobile-tab-height) + var(--mobile-dock-gap));
 }
 
 @media (min-width: 760px) {

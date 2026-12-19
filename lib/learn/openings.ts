@@ -195,14 +195,36 @@ export function drillEdges(course: OpeningCourse, root: OpeningNode, drill: Open
 }
 
 export function inspectOpeningMove(
-  course: OpeningCourse, position: LearnGamePosition, node: OpeningNode | undefined,
-  edges: ReturnType<typeof drillEdges>, point: Position, orientation: Orientation, setup = course.defaultSetup,
+  course: OpeningCourse, position: LearnGamePosition, root: OpeningNode, drill: OpeningDrill,
+  path: readonly string[], point: Position, orientation: Orientation,
 ) {
   const result = playLearnMove(position, point);
   if (!result.ok) return { kind: "illegal", error: result.error } as const;
-  const edge = edges.find(({ step }) => samePoint(displayPoint(course, step.at, orientation), point));
-  if (edge) return { kind: "accepted", edge, position: result.position } as const;
-  const known = [...(node?.edges.values() ?? [])].find(({ step, variants }) => (
+  const setup = drill.setup ?? course.defaultSetup;
+  const edges = drillEdges(course, root, drill, path);
+  const matchingEdge = (view: Orientation) => edges.find(({ step }) =>
+    samePoint(displayPoint(course, step.at, view), point));
+  const edge = matchingEdge(orientation);
+  if (edge) return { kind: "accepted", edge, orientation } as const;
+
+  // Keep the displayed setup and every previous move fixed. This preserves
+  // the displayed position and history while letting the rest of the line
+  // follow the learner into an equivalent corner or direction.
+  const original = course.setups[setup];
+  for (const rotation of [0, 1, 2, 3]) for (const mirror of [false, true]) {
+    const view = { rotation, mirror, swap: orientation.swap };
+    const alternative = matchingEdge(view);
+    if (!alternative) continue;
+    const sameHistory = path.every((at) =>
+      samePoint(displayPoint(course, at, view), displayPoint(course, at, orientation)));
+    if (!sameHistory) continue;
+    const sameSetup = ([original.black, original.white] as const).every((stones) =>
+      stones.every((at) => stones.some((other) =>
+        samePoint(displayPoint(course, at, view), displayPoint(course, other, orientation)))));
+    if (sameSetup) return { kind: "accepted", edge: alternative, orientation: view } as const;
+  }
+
+  const known = [...(openingNode(root, path)?.edges.values() ?? [])].find(({ step, variants }) => (
     samePoint(displayPoint(course, step.at, orientation), point) && course.variants.some((variant) => (
       variants.has(variant.id) && (!variant.context || variant.context === setup)
     ))

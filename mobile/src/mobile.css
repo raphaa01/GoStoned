@@ -648,48 +648,48 @@ html[data-mobile-app="true"] .game-toolbar-menu { background: var(--mobile-surfa
   padding-bottom: calc(var(--mobile-tab-height) + var(--mobile-safe-bottom) + var(--mobile-dock-gap) + 8px);
 }
 .mobile-learn-screen:has(.learn-player[data-board-step="true"]) .learn-experience { padding-bottom: 0; }
-.mobile-learn-screen .learn-player[data-board-step="true"] {
-  --lesson-viewport: calc(100dvh - var(--mobile-safe-top) - var(--mobile-safe-bottom) - var(--mobile-tab-height) - var(--mobile-dock-gap) - 20px);
-  display: grid;
-  grid-template-rows: auto auto minmax(170px, 1fr) auto auto;
-  height: var(--lesson-viewport);
+@media (max-width: 760px) {
+  .mobile-learn-screen .learn-player[data-board-step="true"] {
+    display: grid;
+    grid-template-rows: auto auto minmax(170px, 1fr) auto auto;
+    height: calc(var(--learn-viewport) - 78px);
+  }
+  .mobile-learn-screen .learn-player[data-board-step="true"] .learn-player__workspace { display: contents; }
+  .mobile-learn-screen .learn-player__board-area {
+    container-type: size;
+    display: grid;
+    justify-items: center;
+    min-width: 0;
+  }
+  .mobile-learn-screen .learn-player__board-area .interactive-learn-board-frame {
+    max-width: min(100%, 440px);
+    width: min(100%, 100cqh, 440px);
+  }
+  .mobile-learn-screen .learn-player__board-area .interactive-learn-board-frame:has(.learn-board-zoom) {
+    width: min(100%, max(140px, calc(100cqh - 48px)), 440px);
+  }
+  .mobile-learn-screen .learn-board-zoom { margin-bottom: 4px; }
+  .mobile-learn-screen .learn-player__board-area .is-enlarged .learn-board-viewport {
+    max-height: max(100px, calc(100cqh - 48px)) !important;
+  }
+  .mobile-learn-screen .learn-player[data-board-step="true"] .learn-game__actions { grid-column: 1; }
+  .mobile-learn-screen .learn-player[data-board-step="true"] .learn-player__controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    padding: 8px 0 0;
+  }
+  .mobile-learn-screen .learn-player[data-board-step="true"] .learn-player__next { flex: 1 1 160px; }
 }
-.mobile-learn-screen .learn-player[data-board-step="true"] .learn-player__workspace { display: contents; }
-.mobile-learn-screen .learn-player__board-area {
-  container-type: size;
-  display: grid;
-  justify-items: center;
-  min-width: 0;
-}
-.mobile-learn-screen .learn-player__board-area .interactive-learn-board-frame {
-  max-width: min(100%, 440px);
-  width: min(100%, 100cqh, 440px);
-}
-.mobile-learn-screen .learn-player__board-area .interactive-learn-board-frame:has(.learn-board-zoom) {
-  width: min(100%, max(140px, calc(100cqh - 48px)), 440px);
-}
-.mobile-learn-screen .learn-board-zoom { margin-bottom: 4px; }
-.mobile-learn-screen .learn-player__board-area .is-enlarged .learn-board-viewport {
-  max-height: max(100px, calc(100cqh - 48px)) !important;
-}
-.mobile-learn-screen .learn-player[data-board-step="true"] .learn-game__actions { grid-column: 1; }
-.mobile-learn-screen .learn-player__controls {
-  align-content: end;
-  align-items: center;
-  background: var(--mobile-bg);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  padding: 8px 0 0;
-}
+.mobile-learn-screen .learn-player__controls { align-items: center; }
 .mobile-learn-screen .learn-player__tools { gap: 10px; min-height: 0; }
 .mobile-learn-screen .learn-player__next {
-  flex: 1 1 160px;
   margin: 0;
   min-height: 46px;
   width: auto;
 }
 .mobile-learn-screen .learn-player__workspace.is-game .learn-player__controls {
+  background: var(--mobile-bg);
   bottom: calc(var(--mobile-tab-height) + var(--mobile-safe-bottom) + var(--mobile-dock-gap) + 4px);
   position: sticky;
   z-index: 6;
