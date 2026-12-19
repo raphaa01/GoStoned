@@ -19,7 +19,7 @@ export function cut(size: number) { return task("cut", size, [w(2, 4), w(4, 4), 
   t("Schwarz ist verbunden; Weiß bleibt in zwei Gruppen. Ein weiter Abstand kontrolliert Raum, erlaubt aber Schnitte.", "Black is connected; White remains two groups. Wide spacing controls space but allows cuts."),
   t("Dieser Zug besetzt nicht die weiße Verbindung. Suche die Lücke zwischen Weiß.", "This move does not occupy White's connection. Look for the gap between White's stones.")); }
 export function extension(size: number) { return task("extend", size, [b(2, 2), b(2, 3), w(size - 3, size - 3)], "black", [p(2, 5), p(2, 6)],
-  t("Zwei schwarze Steine stehen an der linken Seite. Lass ein oder zwei freie Punkte bis zur Erweiterung – nicht direkt daneben.", "Two black stones stand on the left side. Leave one or two empty points before extending—not immediately beside them."),
+  t("Erweitere vom unteren schwarzen Stein auf derselben Linie nach unten. Lass dabei ein oder zwei freie Schnittpunkte Abstand.", "Extend below the lower black stone on the same line, leaving one or two empty intersections in between."),
   t("Der neue Stein beansprucht zusätzlichen Raum an der Seite. Der Abstand ist keine feste Regel: Gegnerische Steine können eine engere Verbindung nötig machen.", "The new stone claims extra space on the side. Spacing is not a fixed rule: enemy stones may require a closer connection."),
   t("Dieser Abstand ist für die gezeigte Seitenstellung zu eng oder zu weit. Spiele auf der dritten Linie weiter unten.", "This distance is too close or too wide for this side position. Play further down the third line.")); }
 export function approach(size: number) { return task("approach", size, [w(3, 3)], "black", [p(2, 5), p(5, 2)],

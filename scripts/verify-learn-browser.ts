@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { chromium, expect, type Page } from "@playwright/test";
 import { LEARN_LESSONS, line, type LearnLesson } from "../lib/learn/curriculum";
 import { continuesOwnTurn } from "../lib/learn/lessonFlow";
@@ -14,8 +15,16 @@ import { assertSmokeDatabaseIdentity } from "../lib/smokeDatabase";
 import { mergeLearnProgress, parseLearnProgress, type LearnProgress } from "../lib/learn/progress";
 
 const mobile = process.env.LEARN_CLIENT === "mobile";
+const auditDir = process.env.LEARN_AUDIT_DIR;
+const client = mobile ? "app" : "web";
 const baseUrl = process.env.BASE_URL ?? (mobile ? "http://127.0.0.1:4173" : "http://127.0.0.1:3101");
 assert.ok(["localhost", "127.0.0.1"].includes(new URL(baseUrl).hostname), "Browser verification is local-only.");
+
+async function captureAudit(page: Page, ...filename: string[]) {
+  if (auditDir) {
+    await page.screenshot({path:join(auditDir, client, ...filename), fullPage:filename.length > 1, animations:"disabled"});
+  }
+}
 
 async function readBoard(page: Page): Promise<Board> {
   const cells = await page.getByRole("gridcell").evaluateAll((elements) => elements.map((element) => ({
@@ -184,6 +193,7 @@ async function walkLesson(page: Page, lesson: LearnLesson) {
       }
     }
     if (step.size || gameStep) await verifyBoardGeometry(page);
+    await captureAudit(page, `stufe-${lesson.stage}`, lesson.id, `${String(index + 1).padStart(2, "0")}-${step.id}.png`);
     if (step.kind === "capture-game" || step.kind === "guided-game" || step.kind === "beginner-game") {
       await playGame(page, step.kind === "capture-game",advance);
     } else if (step.kind === "pass") {
@@ -211,7 +221,7 @@ async function walkLesson(page: Page, lesson: LearnLesson) {
         await page.getByRole("button", {name:"Neu starten",exact:true}).click();
         await expectUnmarkedSelection(page);
       }
-      const targets = step.targets?.length ? step.kind === "select" ? step.targets.slice(0,step.selectionCount??step.targets.length) : [step.targets[0]]
+      const targets = step.targets?.length ? step.kind === "select" ? step.targets.slice(-(step.selectionCount ?? step.targets.length)) : [step.targets[0]]
         : [{x: index === 1 ? 2 : index === 2 ? 3 : 1, y:2}];
       let expected = step.kind === "play"
         ? withLearnTurn({ ...createLearnGame(step.size!), board: await readBoard(page) }, step.toPlay ?? "black") : null;
@@ -251,6 +261,10 @@ async function walkLesson(page: Page, lesson: LearnLesson) {
         continue;
       }
       await expect(advance).toBeEnabled();
+      if (step.kind === "select" && step.selectionCount !== undefined) {
+        await expect(page.locator(".interactive-learn-board__point.is-selected")).toHaveCount(step.selectionCount);
+        await expect(page.locator(".interactive-learn-board__point.is-liberty:not(.is-selected)")).toHaveCount(0);
+      }
       if (lesson.id === "s1-board" && index === 2) {
         await expect(page.locator(".interactive-learn-board__point.has-stone")).toHaveCount(2);
         await page.getByRole("button", {name:"Neu starten",exact:true}).click();
@@ -267,6 +281,9 @@ async function walkLesson(page: Page, lesson: LearnLesson) {
       await expect(instruction.getByRole("status")).toBeVisible();
     }
     await expect(advance).toBeEnabled();
+    if (step.kind !== "info" && index === lesson.steps.length - 1) {
+      await captureAudit(page, `stufe-${lesson.stage}`, lesson.id, "ergebnis.png");
+    }
     await advance.click();
   }
   console.log(`Verified ${lesson.id}: ${lesson.steps.length} interactive screens`);
@@ -324,22 +341,36 @@ async function run() {
       assert.equal(registered.status(),201);
     }
     await page.goto(`${baseUrl}/de/learn`);
+    if (mobile) await expect(page.locator(".mobile-splash")).toBeHidden();
     await expect(page.locator(".learn-route-node")).toHaveCount(LEARN_LESSONS.length);
     await expect(page.locator(".learn-path-stage")).toHaveCount(8);
     await expect(page.locator(".learn-path-stage.is-locked").first().locator(".learn-route-node").first()).toBeDisabled();
     await expect(page.locator('.learn-route-node[aria-current="step"]')).toContainText("Das Go-Brett");
+    const stones = await page.locator("#learn-stage-1 .learn-route-node__mark").evaluateAll((marks) =>
+      marks.slice(0, 4).map((mark) => mark.getBoundingClientRect().x));
+    assert.ok(stones[1] < stones[0] && stones[2] === stones[0] && stones[2] < stones[3], "Lesson tiles must run through three lanes");
     {
       const dock = await page.locator(".learn-next-dock").boundingBox();
       assert.ok(dock && dock.y + dock.height <= 844);
     }
+    await captureAudit(page, "lernpfad-start.png");
+    if (auditDir && !mobile) {
+      await page.setViewportSize({width:1440,height:900});
+      await captureAudit(page, "lernpfad-desktop.png");
+      await page.setViewportSize({width:390,height:844});
+    }
     try {
       for (const lesson of LEARN_LESSONS) {
         await walkLesson(page, lesson);
-        if (lesson.id === "s1-atari") await page.screenshot({path:`.cache/learn-${mobile ? "mobile" : "web"}-current-path.png`});
+        if (lesson.id === "s1-atari") {
+          await page.screenshot({path:`.cache/learn-${mobile ? "mobile" : "web"}-current-path.png`});
+          await captureAudit(page, "lernpfad-fortschritt.png");
+        }
       }
     } catch (error) {
       console.error("Page errors:", errors, "Visible state:", await page.locator("body").innerText());
       await page.screenshot({path:".cache/learn-browser-failure.png"});
+      await captureAudit(page, "fehler.png");
       throw error;
     }
     assert.deepEqual(errors,[]);
@@ -381,6 +412,7 @@ async function run() {
         const box = await page.locator(".learn-next-dock").boundingBox();
         assert.ok(box && box.y+box.height <= 844-(mobile ? width===390 ? 49:64:0), "Lesson button overlaps navigation");
         await page.screenshot({path:`.cache/learn-${mobile ? "mobile" : "web"}-${width}-${colorScheme}.png`});
+        await captureAudit(page, `lernpfad-${width}-${colorScheme}.png`);
         await page.getByRole("button",{name:"Schlagen",exact:true}).click();
         await expect(page.locator('.learn-player[data-mode="action"]')).toBeVisible();
         await verifyBoardGeometry(page);

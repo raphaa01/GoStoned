@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownToLine, BookOpen, Check, ChevronRight, Flag, Grid2X2, Layers3, Link2, Lock, Map, Play, ScanLine, Sparkles, Swords } from "lucide-react";
+import { BookOpen, Check, ChevronRight, Crosshair, Flag, Grid2X2, Layers3, Link2, Lock, Map, Play, ScanLine, Sparkles, Swords } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -151,7 +151,7 @@ export function LearningGuide({ progress, loaded, commit }: ReturnType<typeof us
                   const complete = completedIds.has(lesson.id);
                   const current = !allDone && lesson.id === firstIncomplete.id;
                   const unlocked = canOpenLearnLesson(lesson.id, completedIds, developerAccess);
-                  const StopIcon = complete ? Check : current ? Play : !unlocked ? Lock : lesson.challenge ? Flag : BookOpen;
+                  const StopIcon = complete ? Check : current ? Play : !unlocked ? Lock : lesson.challenge ? Flag : undefined;
                   return (
                     <li className={complete ? "is-complete" : current ? "is-current" : !unlocked ? "is-locked" : undefined} key={lesson.id}>
                       <button
@@ -162,11 +162,11 @@ export function LearningGuide({ progress, loaded, commit }: ReturnType<typeof us
                         ref={lesson.id === firstIncomplete.id ? currentNode : undefined}
                         type="button"
                       >
-                        <span className="learn-route-node__mark"><StopIcon aria-hidden="true" size={18} /></span>
-                        <span className="learn-route-node__copy">
-                          <strong>{line(lesson.title, locale)}</strong>
+                        <span aria-hidden="true" className="learn-route-node__mark">
+                          <span className="learn-route-node__stone">{StopIcon ? <StopIcon size={16} /> : null}</span>
                           {current ? <small>{copy.upNext}</small> : null}
                         </span>
+                        <strong className="learn-route-node__copy">{line(lesson.title, locale)}</strong>
                       </button>
                     </li>
                   );
@@ -179,7 +179,7 @@ export function LearningGuide({ progress, loaded, commit }: ReturnType<typeof us
 
       <div className="learn-next-dock">
         <button aria-label={copy.showCurrentLesson} className="learn-next-dock__locate" disabled={!loaded} onClick={() => currentNode.current?.scrollIntoView({ block: "center" })} title={copy.showCurrentLesson} type="button">
-          <ArrowDownToLine aria-hidden="true" size={19} />
+          <Crosshair aria-hidden="true" size={19} />
         </button>
         <span className="learn-next-dock__lesson">
           <small>{allDone ? copy.allStagesComplete : formatLearn(copy.stage, { stage: firstIncomplete.stage })}</small>

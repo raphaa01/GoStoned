@@ -326,7 +326,6 @@ export function LessonPlayer({ lesson, locale, initialStep, onBack, onStep, onCo
               group={presentation.group}
               interaction={boardInteraction}
               lastMove={presentation.lastMove}
-              liberties={step.kind === "select" && solved ? targets : []}
               locale={locale}
               onPoint={handlePoint}
               previewColor={step.toPlay ?? "black"}
